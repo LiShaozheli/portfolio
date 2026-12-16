@@ -7,7 +7,8 @@
 ## 内容
 
 - `index.html` — 作品集首页：LOOM 本地记忆系统、歌单管理系统（laitingge.com）、PageComponent / ReportPage 页面引擎、AggloTreeTable、dsh-convo-paper，以及经历、技能与联系方式
-- `low-code-design.html` — 设计复盘：《数据描述一切：我做过的页面引擎，和到 AI 时代想重做的事》
+- `low-code-design.html` — 设计复盘：《把页面写成数据之后：PageRuntime 的来历和取舍》
+- 相关开源项目：[PageRuntime](https://github.com/LiShaozheli/page-runtime)（[在线 Demo](https://lishaozheli.github.io/page-runtime/)）— 从内部页面引擎抽出的通用内核
 - `assets/` — 线上歌单系统截图与简历 PDF
 - 本地预览：直接用浏览器打开 `index.html`，或 `python -m http.server 8080 --directory .`
 

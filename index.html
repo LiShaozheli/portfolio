@@ -304,14 +304,14 @@ footer a{color:var(--muted)} footer a:hover{color:var(--mint)}
         <article class="card card-lowcode reveal">
           <div class="card-top"><span class="tag">Architecture · Design Case</span><span class="card-year">2021 — 2025</span></div>
           <h3>PageComponent / ReportPage <small>JSON 驱动的页面引擎</small></h3>
-          <p>在金融客户定制项目里，大量 CRUD 页面结构相似、交互与请求逻辑重复。我独立设计并实现了一套页面协议：<strong>页面、弹窗、栅格与折叠面板共用一套递归 schema</strong>，把数据请求、表格、表单、上传、下载、批量处理都做成可配置、可校验的运行时。</p>
+          <p>在金融客户定制项目里，大量 CRUD 页面结构相似、交互与请求逻辑重复。我独立设计并实现了一套页面协议：<strong>页面、弹窗、栅格与折叠面板共用一套递归 schema</strong>，把数据请求、表格、表单、上传、下载、批量处理都做成可配置、可校验的运行时。现已把通用内核去掉业务耦合、脱敏整理为开源项目 <strong>PageRuntime</strong>，附带可离线运行的示例。</p>
           <div class="pipe">
             <div class="pipe-box"><div class="ph">ONE SCHEMA, EVERYWHERE</div><ul><li>整页 / Tabs：<span class="mono">PageType | PageType[]</span></li><li>弹窗 / 抽屉：<span class="mono">ModalButton.page</span></li><li>栅格：<span class="mono">GridLayout.colGroup[]</span></li><li>逃生口：<span class="mono">node: ReactNode | fn(data)</span></li></ul></div>
             <div class="pipe-box"><div class="ph">DATA AS A FIRST-CLASS CITIZEN</div><ul><li>页面级 <span class="mono">request</span> 自动接搜索与分页</li><li><span class="mono">requestList</span> 并行取数、<span class="mono">pollingrequest</span> 轮询</li><li><span class="mono">quickRquest</span> 配置 / 函数双通道</li><li>类型守卫 + <span class="mono">Omit</span> 控制接管边界</li></ul></div>
           </div>
           <div class="pullquote">“页面、组件、页面状态的变化，其实都是数据在变化。UI 能产生什么变化，提前写进组件里用数据来操作 UI。”<span>— 我在复盘这套引擎时的原话</span></div>
           <div class="chips"><span class="chip">React</span><span class="chip">TypeScript</span><span class="chip">UmiJS</span><span class="chip">Ant Design</span><span class="chip">ag-grid</span><span class="chip">qiankun</span></div>
-          <div class="card-links"><a href="low-code-design.html">阅读完整设计复盘：数据描述一切 ↗</a></div>
+          <div class="card-links"><a href="low-code-design.html">阅读复盘：把页面写成数据之后 ↗</a><a href="https://github.com/LiShaozheli/page-runtime" target="_blank" rel="noopener">GitHub 开源内核 ↗</a><a href="https://lishaozheli.github.io/page-runtime/" target="_blank" rel="noopener">在线 Demo ↗</a></div>
         </article>
 
         <article class="card card-agglo reveal">
@@ -403,7 +403,7 @@ footer a{color:var(--muted)} footer a:hover{color:var(--mint)}
         <div class="note reveal"><div class="no">03 / LEAVE AN ESCAPE HATCH</div><h3>配置做默认，函数留例外</h3><p>配置化适合覆盖 80% 的重复页面；剩下 20% 的定制通过 node、函数式 request、ReactNode 行动态保留。边界清楚，平台才不会变成“用 JSON 写 React”。</p></div>
       </div>
       <div class="article-link reveal" style="margin-top:26px">
-        <div><div class="t">设计复盘：数据描述一切</div><div class="s">这套页面引擎的取舍、代价，以及到 AI 时代我会怎么重做它 · 约 10 分钟阅读</div></div>
+        <div><div class="t">设计复盘：把页面写成数据之后</div><div class="s">这套页面引擎的来历、取舍、没做好的地方，以及到 AI 时代我会怎么重做它 · 约 8 分钟阅读</div></div>
         <a class="go" href="low-code-design.html">阅读全文 ↗</a>
       </div>
     </div>
