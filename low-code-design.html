@@ -86,7 +86,7 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
 <article class="wrap">
 
 <h2 id="s1">一、背景与目标</h2>
-<p>PageRuntime 是从一套内部页面引擎（PageComponent / ReportPage）抽出来的通用内核。内部版本在 2021 至 2025 年间用于多个金融客户的定制中后台项目，主要作者只有一人，没有在公司内部推广开。2026 年整理开源时，去掉了客户业务页面、内部服务依赖和宿主专用配置，只保留页面运行时相关的代码，并补了一个可离线运行的示例。</p>
+<p>PageRuntime 是从一套内部页面引擎（PageComponent / ReportPage）抽出来的通用内核。内部版本在 2021 至 2025 年间用于多个金融客户的定制中后台项目。2026 年整理开源时，去掉了客户业务页面、内部服务依赖和宿主专用配置，只保留页面运行时相关的代码，并补了一个可离线运行的示例。</p>
 <p>目标场景是典型的“查询表单 + 操作栏 + 数据表格 + 弹窗表单 / 明细”的中后台 CRUD 页面。这类页面的共同点：</p>
 <ul>
   <li>交互模式固定：条件查询、分页、重置、行选择、批量操作、弹窗提交、结果提示；</li>
@@ -404,7 +404,7 @@ setDatas(requestListData);</code></pre>
   <li><strong>配置协议与业务语义耦合</strong>：<code>RowType</code> 中部分动作组件（如 <code>UploadButton</code>、<code>ModalForm</code>）带有较强业务假设；扩展新动作时往往需要同时修改 <code>RowComponents</code> 的联合类型和渲染分支。</li>
   <li><strong>类型维护成本较高</strong>：多层交叉类型、<code>Omit</code> 与历史遗留字段（例如运行时使用 <code>type: 'form'</code>，类型定义以 <code>SearchFormPorps</code> 为准）会增加阅读和升级成本。</li>
   <li><strong>测试覆盖不足</strong>：当前只做了构建、类型检查和一次 Playwright 端到端脚本验证，没有成体系的单元测试与回归用例。</li>
-  <li><strong>原内部版本场景有限</strong>：内部版本仅用于作者参与的定制项目，没有在团队层面推广；当前开源版仍属实验性抽离，API 可能调整，不建议直接用于生产。</li>
+  <li><strong>版本状态</strong>：当前 0.1.0 为实验性抽离版本，API 可能调整，尚不适合直接用于生产。</li>
 </ol>
 
 <h3>9.2 后续规划</h3>
