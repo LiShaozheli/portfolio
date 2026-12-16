@@ -3,151 +3,426 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>把页面写成数据之后 · PageRuntime 的来历和取舍 · 李绍哲</title>
-<meta name="description" content="PageRuntime 设计复盘：从金融客户定制的重复页面讲起，记录 JSON/JS 页面协议、请求封装、业务动作组件和组件分类的来历，也写下它没做好的地方。">
+<title>PageRuntime：配置驱动的 React CRUD 页面引擎设计与实现 · 李绍哲</title>
+<meta name="description" content="PageRuntime 技术设计与实现：页面协议、请求层、ag-Grid 表格封装、动作组件、类型系统，以及从内部 PageComponent / ReportPage 抽离开源时的工程处理和已知限制。">
 <meta name="author" content="李绍哲">
 <style>
-:root{--bg:#07110e;--panel:#0d1e18;--ink:#eef6f1;--muted:#a9c0b4;--dim:#80998d;--line:rgba(198,255,226,.13);--line2:rgba(198,255,226,.24);--mint:#91f2c6;--amber:#ffc37a;--sans:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;--mono:"Cascadia Code",Consolas,"SFMono-Regular",monospace}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.92;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+:root{--bg:#07110e;--panel:#0b1a16;--panel2:#0f231d;--ink:#eef6f1;--muted:#a9c0b4;--dim:#80998d;--line:rgba(198,255,226,.13);--line2:rgba(198,255,226,.24);--mint:#91f2c6;--amber:#ffc37a;--blue:#8ecbff;--sans:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;--mono:"Cascadia Code",Consolas,"SFMono-Regular",monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.9;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 a{color:var(--mint);text-decoration:none}a:hover{text-decoration:underline}
 ::selection{background:var(--mint);color:#062017}
-.wrap{width:min(760px,calc(100% - 40px));margin:0 auto}
-.top{position:sticky;top:0;z-index:10;background:rgba(7,17,14,.84);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.wrap{width:min(820px,calc(100% - 40px));margin:0 auto}
+.top{position:sticky;top:0;z-index:10;background:rgba(7,17,14,.86);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
 .top .in{width:min(1180px,calc(100% - 40px));margin:0 auto;height:56px;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:#b3c9bd}
 .top a{color:#b3c9bd}.top a:hover{color:var(--mint);text-decoration:none}.top .brand{color:#eef6f1;font-weight:650}
-.hero{padding:62px 0 40px;border-bottom:1px solid var(--line);background:radial-gradient(600px 300px at 85% 0%,rgba(145,242,198,.11),transparent 65%)}
-.eyebrow{font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;color:var(--mint);text-transform:uppercase}
-h1{font-size:clamp(32px,4.6vw,46px);line-height:1.24;letter-spacing:-.03em;margin:16px 0 18px;font-weight:730}
-.sub{font-size:16.5px;color:#bdd3c7;margin:0 0 20px;line-height:1.8}
-.meta{display:flex;flex-wrap:wrap;gap:8px 20px;font-family:var(--mono);font-size:11px;color:#9bb3a7;margin-bottom:18px}
+.hero{padding:60px 0 36px;border-bottom:1px solid var(--line);background:radial-gradient(620px 300px at 86% 0%,rgba(145,242,198,.11),transparent 65%)}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--mint);text-transform:uppercase}
+h1{font-size:clamp(28px,3.4vw,38px);line-height:1.3;letter-spacing:-.025em;margin:16px 0 16px;font-weight:730}
+.sub{font-size:16px;color:#bdd3c7;margin:0 0 18px;line-height:1.8}
+.meta{display:flex;flex-wrap:wrap;gap:8px 20px;font-family:var(--mono);font-size:11px;color:#9bb3a7;margin-bottom:16px}
 .hero-links{display:flex;flex-wrap:wrap;gap:10px}
 .hero-links a{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#d3e8dd;border:1px solid var(--line2);border-radius:8px;padding:6px 11px;background:rgba(255,255,255,.02)}
 .hero-links a:hover{border-color:var(--mint);color:var(--mint);text-decoration:none}
-article{padding:40px 0 10px}
-article p{font-size:15.5px;color:#c9dacf;margin:0 0 1.18em}
-article h2{font-size:clamp(21px,2.5vw,26px);line-height:1.38;letter-spacing:-.01em;margin:2.3em 0 .75em;font-weight:680;color:var(--ink)}
-article h3{font-size:16.5px;margin:1.65em 0 .45em;font-weight:640;color:#e2f1e8}
+.toc{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:16px 20px;margin:28px 0 0}
+.toc .h{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;color:var(--dim);margin-bottom:8px}
+.toc ol{margin:0;padding-left:1.3em;color:#b8cec2;font-size:13.5px;line-height:1.95}.toc li::marker{color:var(--mint)}
+article{padding:36px 0 10px}
+article p{font-size:15.5px;color:#c9dacf;margin:0 0 1.1em}
+article h2{font-size:clamp(21px,2.6vw,27px);line-height:1.4;letter-spacing:-.015em;margin:2.25em 0 .7em;font-weight:680;color:var(--ink);padding-top:4px}
+article h3{font-size:17px;margin:1.6em 0 .5em;font-weight:640;color:#e2f1e8}
 article strong{color:#f2faf5;font-weight:620}
-article ul,article ol{margin:0 0 1.15em;padding-left:1.35em;color:#c9dacf;font-size:15.2px}
+article ul,article ol{margin:0 0 1.1em;padding-left:1.4em;color:#c9dacf;font-size:15.2px}
 article li{margin:.36em 0}article li::marker{color:var(--mint)}
-blockquote{margin:1.7em 0;padding:2px 0 2px 18px;border-left:2px solid var(--mint);color:#dcece3;font-size:16px;line-height:1.82}
-blockquote p{margin:0;color:#dcece3;font-size:16px}
-blockquote cite{display:block;font-family:var(--mono);font-size:11px;color:var(--dim);font-style:normal;margin-top:8px}
-pre{background:#091712;border:1px solid var(--line);border-radius:12px;padding:15px 17px;overflow:auto;margin:1.3em 0 1.6em;font-family:var(--mono);font-size:12.4px;line-height:1.7;color:#c4d9cd}
+pre{background:#091712;border:1px solid var(--line);border-radius:11px;padding:15px 17px;overflow:auto;margin:1.2em 0 1.5em;font-family:var(--mono);font-size:12.3px;line-height:1.7;color:#c4d9cd}
 code{font-family:var(--mono);font-size:.9em;color:var(--amber);background:rgba(255,195,122,.07);padding:1px 5px;border-radius:4px}
 pre code{color:inherit;background:none;padding:0;font-size:inherit}
-pre .c{color:#7c9789}pre .k{color:var(--mint)}pre .s{color:var(--amber)}
-.note-box{border:1px solid var(--line2);border-radius:12px;padding:15px 17px;background:linear-gradient(140deg,rgba(145,242,198,.08),rgba(255,195,122,.03));margin:1.5em 0;font-size:14.5px;color:#d3e4da;line-height:1.85}
-.note-box p{margin:0 0 .6em;font-size:14.5px;color:#d3e4da}.note-box p:last-child{margin-bottom:0}
-hr{border:none;border-top:1px solid var(--line);margin:2.2em 0}
-.end-links{display:flex;flex-wrap:wrap;gap:10px;margin:1.5em 0 1.8em}
+pre .c{color:#7c9789}pre .k{color:var(--mint)}pre .s{color:var(--amber)}pre .n{color:var(--blue)}
+table{width:100%;border-collapse:collapse;margin:1.1em 0 1.6em;font-size:13.2px;line-height:1.7;color:#c8d9ce}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:rgba(145,242,198,.06);color:#e5f3ea;font-weight:620;white-space:nowrap}
+td code{white-space:nowrap}
+.callout{border:1px solid var(--line2);border-radius:11px;padding:14px 16px;background:linear-gradient(140deg,rgba(145,242,198,.08),rgba(255,195,122,.03));margin:1.4em 0;font-size:14px;color:#d3e4da;line-height:1.85}
+.callout p{margin:0 0 .5em;font-size:14px;color:#d3e4da}.callout p:last-child{margin-bottom:0}
+.callout b{color:var(--mint);font-family:var(--mono);font-size:11px;letter-spacing:.1em;display:block;margin-bottom:5px}
+.diagram{background:#091712;border:1px solid var(--line);border-radius:11px;padding:15px 17px;margin:1.2em 0 1.6em;font-family:var(--mono);font-size:12px;line-height:1.75;color:#b7d2c4;white-space:pre;overflow:auto}
+hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
+.end-links{display:flex;flex-wrap:wrap;gap:10px;margin:1.4em 0 1.8em}
 .end-links a{border:1px solid var(--line2);border-radius:9px;padding:8px 12px;font-size:13px;color:#d7e9df}
 .end-links a:hover{border-color:var(--mint);color:var(--mint);text-decoration:none}
-.foot{border-top:1px solid var(--line);margin-top:40px;padding:26px 0 46px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--dim)}
+.foot{border-top:1px solid var(--line);margin-top:38px;padding:26px 0 46px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--dim)}
 .foot a{color:var(--muted)}.foot a:hover{color:var(--mint);text-decoration:none}
-@media(max-width:620px){.top .in{width:calc(100% - 28px)}.wrap{width:calc(100% - 32px)}article p,article ul,article ol{font-size:14.8px}article{padding-top:30px}}
+@media(max-width:620px){.top .in{width:calc(100% - 28px)}.wrap{width:calc(100% - 32px)}article p,article ul,article ol{font-size:14.8px}article{padding-top:28px}table{display:block;overflow-x:auto}}
 </style>
 </head>
 <body>
 <header class="top"><div class="in"><a class="brand" href="index.html">← 李绍哲 · 作品集</a><a href="assets/resume.pdf" target="_blank" rel="noopener">简历 PDF ↗</a></div></header>
 
 <section class="hero"><div class="wrap">
-  <span class="eyebrow">Design Notes · PageRuntime</span>
-  <h1>把页面写成数据之后</h1>
-  <p class="sub">PageRuntime 的来历、几处当时的取舍，以及我到现在也没完全想明白的部分。</p>
-  <div class="meta"><span>李绍哲 · Web 前端工程师</span><span>2021–2025 内部版 · 2026 整理开源</span><span>约 8 分钟</span></div>
+  <span class="eyebrow">Technical Notes · PageRuntime 0.1.0</span>
+  <h1>PageRuntime：<br>配置驱动的 React CRUD 页面引擎设计与实现</h1>
+  <p class="sub">用 JS/JSON 对象描述页面结构、请求和操作动作，由运行时渲染为搜索表单、ag-Grid 表格、弹窗和嵌套页面。本文介绍它的协议设计、核心流程、实现细节，以及从内部 PageComponent / ReportPage 抽离开源时处理的问题。</p>
+  <div class="meta"><span>李绍哲</span><span>2026-12-16</span><span>PageRuntime 0.1.0</span><span>约 12 分钟阅读</span></div>
   <div class="hero-links">
+    <a href="https://github.com/LiShaozheli/page-runtime" target="_blank" rel="noopener">GitHub 仓库 ↗</a>
     <a href="https://lishaozheli.github.io/page-runtime/" target="_blank" rel="noopener">在线 Demo ↗</a>
-    <a href="https://github.com/LiShaozheli/page-runtime" target="_blank" rel="noopener">GitHub 源码 ↗</a>
+    <a href="https://github.com/LiShaozheli/page-runtime/blob/main/src/demo/App.tsx" target="_blank" rel="noopener">Demo 源码：src/demo/App.tsx ↗</a>
   </div>
+  <nav class="toc" aria-label="文章目录">
+    <div class="h">CONTENTS</div>
+    <ol>
+      <li><a href="#s1">背景与目标</a></li>
+      <li><a href="#s2">总体架构</a></li>
+      <li><a href="#s3">页面协议：PageModel / PageType</a></li>
+      <li><a href="#s4">请求与数据流</a></li>
+      <li><a href="#s5">表格层 AgTable</a></li>
+      <li><a href="#s6">动作组件与嵌套页面</a></li>
+      <li><a href="#s7">类型系统与扩展点</a></li>
+      <li><a href="#s8">开源抽离与工程处理</a></li>
+      <li><a href="#s9">已知限制与后续规划</a></li>
+    </ol>
+  </nav>
 </div></section>
 
 <article class="wrap">
 
-<p>这套东西最早是 2021 年在客户项目里写的。那时候手上的页面大多长一个样：上面一排查询条件，中间一张表格，右上角几个按钮，点开是弹窗或者抽屉，里面放表单、明细或者工具栏。不同客户的差别在字段、接口、权限，以及少量很特殊的交互。</p>
-<p>重复写倒还能忍。真正让我难受的是状态：每个页面都有一套自己的 <code>useState</code>、<code>useEffect</code> 和事件回调，想刷新表格就调 ref，想改弹窗就把一个布尔值从父组件一路传到最下面。有时候一个按钮的回调里顺手改了几处状态，过两天出了 bug，得从头理一遍才知道界面为什么变成现在这样。</p>
-<p>我当时的想法很朴素：把页面本身写下来，写成一份数据，让运行时按这份数据把界面和交互管起来。组件提前把“数据变成什么样、界面就长成什么样”写好，业务代码尽量少去直接改 UI。</p>
+<h2 id="s1">一、背景与目标</h2>
+<p>PageRuntime 是从一套内部页面引擎（PageComponent / ReportPage）抽出来的通用内核。内部版本在 2021 至 2025 年间用于多个金融客户的定制中后台项目，主要作者只有一人，没有在公司内部推广开。2026 年整理开源时，去掉了客户业务页面、内部服务依赖和宿主专用配置，只保留页面运行时相关的代码，并补了一个可离线运行的示例。</p>
+<p>目标场景是典型的“查询表单 + 操作栏 + 数据表格 + 弹窗表单 / 明细”的中后台 CRUD 页面。这类页面的共同点：</p>
+<ul>
+  <li>交互模式固定：条件查询、分页、重置、行选择、批量操作、弹窗提交、结果提示；</li>
+  <li>变化的部分集中在字段、列、接口地址、权限、按钮组合和少量定制交互；</li>
+  <li>多个客户 / 多个 SDK 项目的组件行为需要保持一致，但各自的后端协议和页面配置又不一样。</li>
+</ul>
+<p>项目要解决的问题可以拆成三条：</p>
+<table>
+  <thead><tr><th>问题</th><th>PageRuntime 的处理方式</th></tr></thead>
+  <tbody>
+    <tr><td>页面结构与交互重复实现</td><td>用一份 <code>PageModelType</code> 描述页面；<code>ReportPage</code> 和内容渲染器按配置生成界面，页面-弹窗-栅格共用同一套协议</td></tr>
+    <tr><td>请求、分页、错误提示逻辑分散</td><td>页面级 <code>request</code> / <code>requestList</code> / <code>pollingrequest</code>，统一封装在 <code>QuickRequest</code> 和 <code>Report</code> 中</td></tr>
+    <tr><td>业务操作散落在事件回调里</td><td>把上传、导出、弹窗提交、批量处理、异步按钮做成带自己生命周期的动作组件</td></tr>
+  </tbody>
+</table>
+<p>非目标：不做可视化拖拽编辑器，不做通用表单设计器，不负责后端数据建模。它只处理“拿到一份页面配置以后如何渲染、取数、分发动作”。</p>
 
-<h2>页面本身也是一份数据</h2>
-<p>在 React 里，界面本来就是 state 和 props 决定的。我做的第一件事，是把“界面上有哪些东西”也变成数据。一个页面由 <code>PageModelType</code> 描述，核心是 <code>page</code>：它可以是单个 <code>PageType</code>，也可以是一个数组。数组的时候，运行时把它渲染成 Tabs。</p>
+<h2 id="s2">二、总体架构</h2>
+<p>运行时分为页面壳、内容渲染器、请求层、基础组件四部分：</p>
+<div class="diagram">PageModelType
+  ├─ title / pageStyle / tabProps
+  └─ page: PageType | PageType[]
+       ├─ ReportPage           页面外壳：PageContainer、Tabs、ref 转发
+       │    └─ Report          单个 PageType 的内容渲染与数据管理
+       │         ├─ QuickRequest   函数 / 配置双通道请求 + 传输适配器
+       │         ├─ SearchForm     查询表单（@ant-design/pro-components BetaSchemaForm）
+       │         ├─ AgTable        ag-grid 27 封装、列格式化、分页、编辑器
+       │         ├─ RowComponents  行内动作分发
+       │         │    ├─ EffectButton / ModalButton / ModalForm
+       │         │    ├─ UploadButton / DownloadExcel / DropdownButton
+       │         │    └─ BatchHandling / Checkbox / Switch / Alert / ReactNode
+       │         ├─ GridLayout / NewCollapse  嵌套 ReportPage
+       │         └─ node / descriptions / divider / UploadButton
+       └─ 业务页面只负责提供配置和请求函数</div>
+<p>模块职责划分如下：</p>
+<table>
+  <thead><tr><th>模块</th><th>职责</th><th>关键文件（开源版）</th></tr></thead>
+  <tbody>
+    <tr><td>ReportPage</td><td>页面外层容器；单页 / Tabs；remount 控制；ref 转发</td><td><code>ReportPage/index.tsx</code></td></tr>
+    <tr><td>Report</td><td>按 <code>content</code> 渲染；页面取数、分页、表单查询、轮询回调、ref API</td><td><code>ReportPage/report.tsx</code></td></tr>
+    <tr><td>QuickRequest</td><td>请求类型定义、前后置处理、fetch 传输层与替换接口</td><td><code>QuickRequest/index.tsx</code></td></tr>
+    <tr><td>AgTable</td><td>ag-grid 封装：列加工、格式化、分页同步、编辑器、行选择</td><td><code>AgTable/*</code></td></tr>
+    <tr><td>RowComponents</td><td>按 <code>RowType.type</code> 分发到具体动作组件</td><td><code>RowComponents/index.tsx</code></td></tr>
+    <tr><td>动作组件</td><td>各自封装 UI、请求、loading、提交、关闭、刷新等生命周期</td><td><code>EffectButton / ModalButton / ModalForm / UploadButton ...</code></td></tr>
+    <tr><td>布局组件</td><td>栅格、折叠面板；内部递归渲染 <code>ReportPage</code></td><td><code>GridLayout / NewCollapse</code></td></tr>
+  </tbody>
+</table>
 
-<pre><code><span class="c">// 简化后的协议，完整类型见 ReportPage/typing.d.ts</span>
-<span class="k">type</span> PageModelType = {
+<h2 id="s3">三、页面协议：PageModel / PageType</h2>
+<h3>3.1 基本结构</h3>
+<p>页面配置由 <code>PageModelType</code> 和 <code>PageType</code> 描述，下面是从 <code>ReportPage/typing.d.ts</code> 摘出的核心字段（已省略注释）：</p>
+<pre><code><span class="k">export interface</span> PageModelType {
   title?: string[]
-  page: PageType | PageType[]
-  dataSource?: Record&lt;string, any&gt; | Record&lt;string, any&gt;[]
-  dataIndex?: string | number
+  page: PageType | PageType[]          <span class="c">// 单个页面；数组时渲染为 Tabs</span>
+  tabProps?: TabsProps
   pageStyle?: CSSProperties
+  dataIndex?: string | number
+  dataSource?: Record&lt;string, any&gt; | Record&lt;string, any&gt;[]
+  key?: string | number
+  parentProps?: ParentPropsType
 }
 
-<span class="k">type</span> PageType = {
+<span class="k">export interface</span> PageType {
+  title?: string | ((params: Record&lt;string, any&gt;) =&gt; string)
   name?: string
   request?: requestType
   requestList?: requestType[]
   pollingrequest?: pollingrequestType
+  dataSource?: Record&lt;string, any&gt; | Record&lt;string, any&gt;[]
+  dataIndex?: string | number
+  pageRef?: React.MutableRefObject&lt;pageRefType | undefined&gt;
+  parentProps?: ParentPropsType
   content: ContentItem[]
 }</code></pre>
 
-<p><code>content</code> 是一个数组，每个节点用 <code>type</code> 区分：查询表单、表格、描述列表、折叠面板、栅格布局、操作按钮行、上传按钮、分隔线，以及一个叫 <code>node</code> 的自定义节点。运行时按顺序把它们渲染出来。</p>
-<p>这套协议最有用的一点是可以嵌套。一个 <code>GridLayout</code> 的每一列里可以再放一个 <code>PageModelType</code>；一个 <code>ModalButton</code> 点开的弹窗或抽屉里，<code>page</code> 还是 <code>PageType | PageType[]</code>，里面可以继续放表单、表格、按钮行；折叠面板里也能嵌页面。整页、弹窗、抽屉、栅格区块共用一套东西，写页面的人不用学三套 API，运行时也只需要一个 ReportPage 和它的渲染器。</p>
-<p>里面有些字段是给业务留的余地。比如 <code>dataIndex</code> 可以从外部传进来的 <code>dataSource</code> 里切一块数据给当前页签或者表格；<code>title</code> 可以是函数，拿到数据和上层上下文后再算出标题；<code>node</code> 可以是一个普通 ReactNode，也可以是拿 <code>dataSource</code> 返回节点的函数。配置写不到的地方，还是能回到 React。</p>
+<h3>3.2 content 节点类型</h3>
+<p><code>content</code> 是一个联合类型数组。运行时会根据节点上的 <code>type</code> 字段选择对应渲染分支：</p>
+<table>
+  <thead><tr><th><code>type</code></th><th>渲染组件</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td><code>'form'</code></td><td>SearchForm</td><td>查询表单，基于 ProForm <code>BetaSchemaForm</code>；提交后重置页码并重新请求</td></tr>
+    <tr><td><code>'table'</code></td><td>AgTable</td><td>数据表格，支持分页、格式化、编辑器、行选择</td></tr>
+    <tr><td><code>'rowComponents'</code></td><td>RowComponents</td><td>操作栏，按 <code>left</code> / <code>right</code> 数组渲染动作</td></tr>
+    <tr><td><code>'descriptions'</code></td><td>ProDescriptions</td><td>描述列表，数据来自页面 <code>dataSource</code> 或按 <code>dataIndex</code> 切片</td></tr>
+    <tr><td><code>'gridLayout'</code></td><td>GridLayout</td><td>栅格布局，<code>colGroup[].page</code> 继续渲染 <code>ReportPage</code></td></tr>
+    <tr><td><code>'newCollapse'</code></td><td>NewCollapse</td><td>折叠面板，内部可嵌套页面</td></tr>
+    <tr><td><code>'UploadButton'</code></td><td>UploadButton</td><td>上传动作</td></tr>
+    <tr><td><code>'divider'</code></td><td>antd Divider</td><td>分隔线</td></tr>
+    <tr><td><code>'node'</code></td><td>ReactNode / 函数返回值</td><td>自定义节点；函数形式接收当前 <code>dataSource</code></td></tr>
+  </tbody>
+</table>
 
-<h2>请求这块，后来都放进了运行时</h2>
-<p>写多了才发现，页面里重复最多的是取数。进页面要自动请求，搜索后要回到第 0 页，翻页要带 <code>page</code> 和 <code>pageSize</code>，同一个项目里不同后端的返回格式还不统一：列表可能在 <code>data.page</code>、<code>data.content</code>，也可能直接就是 data 本身；总数可能叫 <code>totalCount</code>，也可能叫 <code>totalElements</code>。还有轮询：请求间隔、拿到数据后怎么改表格、离开页面要取消定时器。</p>
-<p>这些后来都挪进了页面协议：</p>
+<h3>3.3 递归页面模型</h3>
+<p>这套协议里，页面不是最外层才有的东西。<code>ModalButtonType</code> 的 <code>page</code> 字段是 <code>PageType | PageType[]</code>，所以一个弹窗 / 抽屉的内容可以继续使用整套页面协议；<code>GridLayout</code>、<code>NewCollapse</code> 同理。这样页面、弹窗、栅格区块之间不需要维护两套配置结构。</p>
+<pre><code><span class="c">// 行内一个弹窗按钮：点击后渲染一个嵌套页面</span>
+{
+  type: <span class="s">'ModalButton'</span>,
+  text: <span class="s">'查看明细'</span>,
+  shellType: <span class="s">'modal'</span>,           <span class="c">// 'modal' | 'drawer'</span>
+  page: {
+    name: <span class="s">'detail'</span>,
+    content: [
+      { type: <span class="s">'descriptions'</span>, columns: [ <span class="c">/* ... */</span> ] },
+      { type: <span class="s">'table'</span>, columns: [ <span class="c">/* ... */</span> ] },
+    ],
+  },
+}</code></pre>
+<p><code>PageType.dataIndex</code> 用于从外部 <code>dataSource</code> 中切片：当页面或表格配置了 <code>dataIndex</code>，渲染时取 <code>dataSource[dataIndex]</code>，取不到时退回整个 <code>dataSource</code>。<code>GridLayout</code> 渲染每个栅格子页面时，会把祖先的 <code>formRef</code>、<code>gridApi</code>、<code>formData</code>、<code>dataSource</code> 和祖先的 <code>parentProps</code> 合并成新的数组继续向下传递。</p>
+
+<h2 id="s4">四、请求与数据流</h2>
+<h3>4.1 请求类型：函数与配置对象</h3>
+<p><code>QuickRequest</code> 定义了两类请求：</p>
+<pre><code><span class="k">export type</span> requestType&lt;T = { error: boolean; data?: any }&gt; =
+  | requestFunType&lt;T&gt;
+  | requestObjType&lt;T&gt;
+
+<span class="k">export type</span> requestFunType&lt;T&gt; = (
+  params: any,
+  option?: RequestOptions,
+  message?: MessageInstance,
+) =&gt; Promise&lt;T&gt;
+
+<span class="k">export type</span> requestObjType&lt;T&gt; = {
+  url: string
+  method?: string
+  pathParams?: (params, props, message) =&gt; string
+  requestPreProcess?: (params, props, message) =&gt; any
+  requestPostProcess?: (data, arg, message) =&gt; any
+} &amp; RequestOptions</code></pre>
+<p>函数请求由调用方完全控制；对象请求走运行时的处理流程：</p>
+<ol>
+  <li><code>pathParams</code> 根据业务参数生成路径后缀；</li>
+  <li><code>requestPreProcess</code> 加工请求参数，返回 <code>{ error: true }</code> 时直接结束，不发送请求；</li>
+  <li>默认按 <code>method</code> 区分 <code>data</code>（POST）和 <code>params</code>（GET）；预处理也可以返回 <code>{ body, params }</code> 显式指定；</li>
+  <li>调用 <code>transport</code> 发送请求；</li>
+  <li>非错误响应交给 <code>requestPostProcess</code>，处理通知、转换数据结构或覆盖返回值。</li>
+</ol>
+
+<h3>4.2 传输层替换</h3>
+<p>内部版本的传输层是项目封装的请求模块和 <code>umi-request</code>。开源版把它换成了默认的 <code>fetch</code> 实现：</p>
+<pre><code><span class="k">const</span> defaultTransport: RequestTransport = async (url, options) =&gt; {
+  <span class="k">const</span> { method = <span class="s">'POST'</span>, headers = {}, data, params, ...rest } = options;
+  <span class="c">// GET 的 params 会被拼到 query string，POST 的 data 以 JSON 发送</span>
+  <span class="k">const</span> res = await fetch(finalUrl, {
+    method: String(method || <span class="s">'GET'</span>).toUpperCase(),
+    headers: { <span class="s">'Content-Type'</span>: <span class="s">'application/json'</span>, ...headers },
+    body,
+    ...rest,
+  });
+  <span class="c">// 如果后端返回 { error, data } 信封则直接透传，否则包装为 { error: false, data }</span>
+};
+
+<span class="k">export const</span> setRequestTransport = (next: RequestTransport) =&gt; { transport = next; };</code></pre>
+<p>这样页面的请求写法不需要动，传输层可以按项目替换为 axios、umi-request、tRPC 或本地 mock。</p>
+
+<h3>4.3 Report 中的数据流</h3>
+<p><code>Report</code> 是单个 <code>PageType</code> 的数据管理方，主要状态包括：</p>
+<pre><code><span class="k">const</span> [dataSource, setDataSource] = useState(defaultData);
+<span class="k">const</span> [paginationParams, setPaginationParams] = useState({ page: 0, pageSize: defaultPageSize });
+<span class="k">const</span> [loading, setLoading] = useState(false);
+<span class="k">const</span> [searchFormData, setSearchFormData] = useState({});
+<span class="k">const</span> searchFormRef = useRef&lt;ProFormInstance&gt;();</code></pre>
+<p>取数主流程如下：</p>
 <ul>
-  <li><code>request</code> 是页面取数，进页面、搜索、翻页、重置都调用它；</li>
-  <li><code>requestList</code> 用来并行拿多份数据，比如列表加上几个下拉选项；返回后各节点按 <code>dataIndex</code> 取自己的那份；</li>
-  <li><code>pollingrequest</code> 交给 ahooks 的 <code>useRequest</code>，回调里能拿到 <code>setDataSource</code>、<code>run</code>、<code>cancel</code>、message、gridLayoutApi 这些运行时能力。</li>
+  <li>初始化时扫描 <code>content</code>，找到第一个 <code>type: 'form'</code> 和第一个 <code>type: 'table'</code>；</li>
+  <li><code>fetchData()</code> 组装请求参数：如果表格开启分页，参数为 <code>{ ...paginationParams, ...formData }</code>；否则只传表单数据；</li>
+  <li>请求结果按 <code>data.page</code> → <code>data.content</code> → <code>data</code> 的顺序取列表；总数取 <code>totalCount</code> 或 <code>totalElements</code>；</li>
+  <li><code>useEffect</code> 监听 <code>paginationParams</code>、<code>request</code>、<code>searchFormRef</code>，变化时重新取数；表单提交和重置都会把页码设回 0；</li>
+  <li>搜索表单提交后调用 <code>onFinish</code>：先 <code>setLoading(true)</code>，再更新分页对象触发上面的 effect。</li>
 </ul>
-<p>具体的请求由 <code>quickRquest</code> 发出（当时拼错了，开源版另加了正确的 <code>quickRequest</code> 别名）。它的入口可以是一个函数，也可以是一个对象。函数就完全由调用方控制；对象则按配置走：<code>url</code>、<code>method</code>、<code>pathParams</code> 拼地址，<code>requestPreProcess</code> 处理请求参数，返回 <code>{ error: true }</code> 时直接结束，不再发请求；<code>requestPostProcess</code> 处理返回值，通知错误或者把数据改成表格能直接用的形状。</p>
-<p>内部版里 <code>quickRquest</code> 直接引用了当时项目的请求封装和 <code>umi-request</code> 的选项类型。整理开源版时我把这一层换成了通用的 <code>fetch</code>：默认把 GET 参数拼到 query 上，POST 数据发 JSON，如果后端返回的就是 <code>{ error, data }</code> 这个信封，就原样传回去；不是的话包一层。想换成自己的 axios 或者 mock，调用 <code>setRequestTransport()</code> 就行。这一步改完，内核才算是从那个项目里拿出来了。</p>
+<p><code>requestList</code> 用于并行取多份数据：</p>
+<pre><code><span class="k">const</span> requestListData = await Promise.all(
+  requestList.map((item) =&gt; quickRquest(item, undefined, { parentProps, searchFormRef })),
+);
+setDatas(requestListData);</code></pre>
+<p><code>pollingrequest</code> 交给 ahooks 的 <code>useRequest</code>。开源版补了一个 <code>ready</code> 守卫：未配置轮询时不会执行空服务，避免把 <code>undefined</code> 传给 <code>quickRquest</code> 后在解构 <code>method</code> 时抛错。</p>
+<pre><code><span class="k">const</span> polling = useRequest(
+  () =&gt;
+    pollingrequest?.request
+      ? quickRquest(pollingrequest.request, undefined, { parentProps })
+      : Promise.resolve(undefined),
+  { ...(pollingrequest || {}), ready: Boolean(pollingrequest?.request) },
+);</code></pre>
 
-<h2>按钮在配置里是一个业务动作</h2>
-<p>操作按钮行是我花时间比较多的一块。我没把 antd 的 Button 原样放进配置，而是定义了一组带业务含义的类型：<code>downloadExcel</code>、<code>EffectButton</code>、<code>UploadButton</code>、<code>ModalForm</code>、<code>ModalButton</code>、<code>BatchHandling</code>、<code>dropdownButton</code>、<code>Checkbox</code>、<code>Switch</code>、<code>alert</code>、<code>ReactNode</code>。</p>
-<p>比如 <code>EffectButton</code> 自己持有请求和 loading 状态。它的 <code>request</code> 可以是函数或配置对象；<code>disabled</code>、<code>loading</code> 也可以是函数，拿到轮询数据、表单值后算出来。点了之后发请求，成功后触发 <code>onFinish</code>，再交给页面刷新。写配置的人只写“这里有一个异步动作，它做什么”，不用关心按钮怎么转圈、什么时候禁用。</p>
-<p><code>ModalButton</code> 更典型一点。它可以包成 Modal，也可以包成 Drawer；打开前能通过 <code>beforeOpen</code> 做校验，返回 <code>{ open: false }</code> 就不打开；打开的其实又是一个完整的 ReportPage。点确定时，它从页面 ref 里拿到子页面的 <code>dataSource</code>，走自己的 <code>request</code> 提交，成功后关窗并通知外层刷新。一个弹窗表单的生命周期，就这样连同它的内容一起变成了配置。</p>
+<h3>4.4 命令式 API</h3>
+<p><code>Report</code> 通过 <code>forwardRef</code> + <code>useImperativeHandle</code> 向父级暴露以下方法：</p>
+<table>
+  <thead><tr><th>成员</th><th>作用</th></tr></thead>
+  <tbody>
+    <tr><td><code>setFormData(data)</code></td><td>设置查询表单字段值</td></tr>
+    <tr><td><code>fetchData()</code></td><td>使用当前表单与分页参数重新取数</td></tr>
+    <tr><td><code>fetchDataList()</code></td><td>重新执行 <code>requestList</code></td></tr>
+    <tr><td><code>setCustomerCols(cols)</code></td><td>替换表格列定义</td></tr>
+    <tr><td><code>searchFormData</code> / <code>dataSource</code></td><td>读取当前查询条件与数据</td></tr>
+    <tr><td><code>formRef</code> / <code>gridApi</code> / <code>gridColApi</code></td><td>获取表单实例和 ag-grid API</td></tr>
+    <tr><td><code>polling</code></td><td>轮询句柄（data / run / cancel）</td></tr>
+  </tbody>
+</table>
+<p><code>ReportPage</code> 的 ref 在 <code>Report</code> 的 ref 基础上增加了 <code>setTabKey</code>，从而支持从外部切换当前激活的 Tab。</p>
 
-<h2>组件其实就两类</h2>
-<p>做这套东西的过程中，我对组件的分类越来越简单。</p>
-<p>一类是纯展示组件：只接收数据，把界面画出来，不往上传值，也不产生副作用。给它什么就显示什么，最好测。大表格里的单元格、描述列表、大部分展示型字段都是这一类。</p>
-<p>另一类是表单组件：接受当前值展示，同时接收用户输入并往上传递。只输入不展示的很少，大多数字段既要显示当前值，又要能让用户改。对这类组件，我采用的是 React 里常见的受控写法：<code>value</code> 进，<code>onChange</code> 或表单的 <code>onFinish</code> 出。</p>
-<p>把这两类组件接到数据上的，是运行时的绑定层。页面作者在配置里用 <code>request</code>、<code>dataIndex</code>、<code>parentProps</code> 说明数据从哪来、给谁用；组件自己不需要知道页面上还有哪些兄弟节点。React 的单向数据流走到组件 state；这套东西把它往前推了一步，让页面结构、状态和交互也都从同一份数据里来。</p>
-
-<blockquote><p>“页面、组件、页面状态的变化，与用户的交互其实都是数据在变化，都可以用数据的变化来描述页面的变化。”</p><cite>—— 2026 年 12 月，和 AI 复盘这套代码时我写的一段话</cite></blockquote>
-
-<h2>类型和约定</h2>
-<p>配置能写得下去，靠的是 TypeScript 的类型定义。页面内容、行内动作、表格列、弹窗参数各有各的联合类型：<code>RowType</code> 用 <code>type</code> 做判别，每种动作在原有组件 Props 上 <code>Omit</code> 掉被接管的字段，再交叉上自己的配置项；<code>TableType</code> 继承 <code>AgTableProps</code>，但把数据、loading、分页这些运行时负责的字段拿掉；<code>ModalButtonType</code> 用 <code>shellType: 'modal' | 'drawer'</code> 区分外壳。</p>
-<p>金额和百分比格式也被收成命名 token，比如 <code>N2</code>、<code>N4</code>、<code>N2%</code>、<code>N4%100</code>、<code>NK2CNY</code>。列定义里写一个字符串，底层用 BigNumber.js 的 <code>toFormat</code> 处理，不要求每个页面各写一个 formatter。</p>
-<p>这些类型确实长，第一次看源码的人容易被一堆 <code>Omit</code> 和交叉类型绕晕。我也没把它们控制得很好，个别地方运行时用的是 <code>type: 'form'</code>，类型定义里又对不上，靠的是历史遗留的兼容。它们的好处是写配置时 IDE 能提示、拼错编译期能发现；代价是维护成本，还有业务一急就会冒出来的 <code>any</code>。</p>
-
-<h2>没做好的地方</h2>
-<p>放到今天看，问题挺明显。</p>
-<p>最核心的一个是，跨节点的数据共享并没有真正做成一根管道。页面确实是一份数据，但数据在节点之间的流动，靠的是 <code>parentProps</code> 一层一层往下递，子组件通过 ref 暴露 <code>fetchData</code>、<code>setFormData</code>，父组件在合适的时机去调。节点少的时候够用，页面一大，每个新字段都要改几处，重复代码就出来了。我后来写过一份 <code>StoreContext</code>，用 <code>useReducer</code> 加上 value / dispatch 两个 Context，想做成一个轻量的页面 store，但最后没有接进 <code>Report</code> 主流程，现在还躺在代码里没被用到。要说原因，大概是当时的页面已经按回调写开了，改造成本让我一直往后拖。</p>
-<p>第二个是逃生口用多了会掏空配置。我很坚持保留 <code>node</code> 这个口子：可以传一个 ReactNode，也可以传函数拿 <code>dataSource</code> 自己拼。还有函数式的 <code>request</code>、可以传函数的行内 <code>ReactNode</code>。遇到特殊交互不用改框架，确实方便；但只要复杂页面都靠这些口子写，schema 就只剩个外壳，所谓配置驱动也就名存实亡了。这个边界靠约定，代码本身管不住。</p>
-<p>第三个是宿主耦合。外面常说这套东西和 DVA 绑得深，其实我在核心组件里没有看到多少 DVA；真正绑住它的是当时的 <code>umi-request</code>、项目封装的请求模块、权限判断、antd 前缀，还有像 <code>CustomView</code> 那样直接调内部服务保存列视图的组件，以及 <code>UploadButton</code> 从内部工具里读登录 token。这些在开源版里都处理了：CustomView 删掉，请求换成 fetch 适配器，前缀和 token 改成通用实现。可这也说明，一个用了多年的内部工具，想干净地拿给别人用，光删业务字段是不够的。</p>
-<p>最后，这套东西主要是我自己用，在公司里没有推广开。别人已经有顺手的写法，配置协议本身要学，文档和可视化编辑都没跟上，它更像我的个人效率工具。技术上的自洽，不会自动变成团队愿意用。</p>
-
-<h2>如果今天重做</h2>
-<p>现在有 AI 编程工具，我对它的想法变了一点。以前它解决的是“人少写几个页面”；如今直接让模型写 React 也不慢，真正难的是让生成出来的界面有边界、能校验、出问题能回滚。所以如果重做，我会把钱花在下面几件事上。</p>
+<h2 id="s5">五、表格层 AgTable</h2>
+<p><code>AgTable</code> 对 ag-grid 27 做了一层封装，核心逻辑在 <code>AgTable/index.tsx</code> 和 <code>AgTable/utils.tsx</code>：</p>
 <ul>
-  <li>用一根真正的响应式数据水管替代 <code>parentProps</code> 和 ref 的手工接力。页面或应用一个 store，节点按 selector 订阅自己用到的数据，按 action 修改。纯展示组件和受控输入组件保持干净，由一层通用绑定把它们接进 store。</li>
-  <li>把交互写成数据，但由运行时执行。<code>set</code>、<code>request</code>、<code>validate</code>、<code>openModal</code>、<code>refresh</code> 这些动作都成为 schema 里能序列化的描述，运行时维护自己的动作表；函数只作为受控扩展点。</li>
-  <li>把页面元数据和用户数据分开存，但都能持久化。可视化编辑器和 AI 生成都只是写这份 schema 的客户端；渲染前过类型或 JSON Schema 校验，再让人看预览。</li>
-  <li>先拿一个页面做通，不急着做平台。把它的跨节点读写全部收进 store，schema 从 JSON 读，节点只声明绑定；跑通之后再考虑多租户、版本迁移、可视化编辑。</li>
+  <li><strong>列加工</strong>：<code>handleColumns</code> 把页面配置里的简化列定义转换为 ag-grid 的 <code>ColDef</code>，并挂上 <code>valueFormatter</code>；</li>
+  <li><strong>统一格式化</strong>：<code>FormatType</code> 提供了一组命名格式，如 <code>N2</code>、<code>N4</code>、<code>N2%</code>、<code>N4%100</code>、<code>NK2CNY</code>；<code>valueFormatter</code> 根据格式 token 和 <code>valueEnum</code> 生成显示文本；数值格式化通过 <code>formatNumber</code>（BigNumber.js 的 <code>toFormat</code>）处理，避免直接使用原生浮点运算；</li>
+  <li><strong>行内编辑器</strong>：<code>ag-date-picker-editor</code>、<code>ag-number-editor</code>、<code>ag-select-editor</code>，配合 <code>editable</code> 列配置使用；</li>
+  <li><strong>分页</strong>：内部只使用 ag-grid 的渲染能力，分页条由组件自己渲染；<code>paginationParams</code> 变化时通过 <code>pageChanged(current, pageSize)</code> 回传给 <code>Report</code>；</li>
+  <li><strong>行选择</strong>：当表格配置了 <code>selectTable</code> 时，<code>handleColumns</code> 会在最前面加入固定的 checkbox 选择列；</li>
+  <li><strong>其它</strong>：<code>BatchHandling</code>（批量处理弹窗）、<code>Operation</code>（操作列）等组件复用同一套列定义和表格 API。</li>
 </ul>
-<p>这些想法我还没有动手做。真要做，大概也不会从一个“低代码平台”的架子开始，而是先看能不能让一个真实的业务页面从头到尾不写布局代码，同时出了问题能说得清原因。</p>
+<pre><code><span class="c">// Demo 中的表格配置</span>
+{
+  type: <span class="s">'table'</span>,
+  name: <span class="s">'ledger-table'</span>,
+  selectTable: <span class="k">true</span>,
+  defaultPageSize: 10,
+  columns: [
+    { title: <span class="s">'编号'</span>, dataIndex: <span class="s">'id'</span>, pinned: <span class="s">'left'</span>, width: 92 },
+    { title: <span class="s">'产品名称'</span>, dataIndex: <span class="s">'product'</span>, width: 180 },
+    { title: <span class="s">'数量'</span>, dataIndex: <span class="s">'quantity'</span>, align: <span class="s">'right'</span>, width: 100 },
+    { title: <span class="s">'名义金额'</span>, dataIndex: <span class="s">'notional'</span>, format: <span class="s">'NK2CNY'</span>, align: <span class="s">'right'</span> },
+    { title: <span class="s">'状态'</span>, dataIndex: <span class="s">'status'</span>, valueEnum: { active: <span class="s">'存续'</span>, closed: <span class="s">'已了结'</span> } },
+  ],
+}</code></pre>
 
-<h2>现在的代码</h2>
-<p>整理出来的开源版叫 <a href="https://github.com/LiShaozheli/page-runtime">PageRuntime</a>，演示在 <a href="https://lishaozheli.github.io/page-runtime/">这里</a>。保留的是 ReportPage / Report、QuickRequest、SearchForm、AgTable、行内动作、ModalButton / ModalForm / GridLayout / NewCollapse 这些通用部分；删了公司业务页面、CustomView 和内部服务，请求换成了 fetch 适配器，并补了一个完全离线的台账示例。</p>
-<p>它目前还是一个整理中的实验项目：<code>typecheck</code> 和 <code>vite build</code> 能过，示例页的搜索、重置、弹窗和按钮动作我用 Playwright 跑过一遍，但还没有成体系的单元测试，也没有达到能让人直接拿去上生产的状态。仓库的 <code>docs/design.md</code> 里写了更细的模块说明和待办。</p>
+<h2 id="s6">六、动作组件与嵌套页面</h2>
+<h3>6.1 RowType：判别联合定义动作</h3>
+<p><code>RowComponents</code> 用 <code>RowType</code> 联合类型定义操作栏里可以出现的动作。每个分支以 <code>type</code> 作为判别字段，并在原有组件的 Props 上 <code>Omit</code> 掉由运行时接管的字段：</p>
+<pre><code><span class="k">export type</span> RowType =
+  | ({ type: <span class="s">'downloadExcel'</span>; buttonType?: ButtonType } &amp; Omit&lt;DownloadExcelProps, <span class="s">'type'</span>&gt;)
+  | ({ type: <span class="s">'EffectButton'</span>; request?: (...) =&gt; Promise&lt;any&gt; | requestObjType; disabled?: ... } &amp; Omit&lt;EffectButtonProps, ...&gt;)
+  | ({ type: <span class="s">'UploadButton'</span> } &amp; UploadButtonProps)
+  | { type: <span class="s">'ReactNode'</span>; node?: ReactNode | ((data, formData, onFinish) =&gt; ReactNode) }
+  | ({ type: <span class="s">'ModalForm'</span>; request?: ... } &amp; ModalFormPropos)
+  | ({ type: <span class="s">'BatchHandling'</span> } &amp; Omit&lt;BatchHandlingType, <span class="s">'gridApi'</span>&gt;)
+  | ({ type: <span class="s">'ModalButton'</span> } &amp; ModalButtonType)
+  | ({ type: <span class="s">'Checkbox'</span> } &amp; Omit&lt;CheckboxGroupProps, <span class="s">'value'</span> | <span class="s">'onChange'</span>&gt;)
+  | ({ type: <span class="s">'dropdownButton'</span> } &amp; DropdownButtonProps)
+  | ({ type: <span class="s">'alert'</span>; alertType?: <span class="s">'success'</span> | <span class="s">'info'</span> | <span class="s">'warning'</span> | <span class="s">'error'</span> } &amp; Omit&lt;AlertProps, <span class="s">'type'</span>&gt;)
+  | ({ type: <span class="s">'Switch'</span>; dataIndex?: string; request?: ... } &amp; Omit&lt;SwitchProps, <span class="s">'value'</span> | <span class="s">'onChange'</span>&gt;);</code></pre>
+
+<h3>6.2 EffectButton</h3>
+<p><code>EffectButton</code> 封装了一个带请求的按钮。点击后置 <code>loading = true</code>，调用 <code>quickRquest(request, undefined, { dataSource, formData, polling, gridApi, parentProps })</code>，失败时只恢复 loading，成功后调用 <code>onFinish</code>。它支持 <code>confirm</code>，有确认需求时渲染为 <code>Popconfirm</code>。</p>
+
+<h3>6.3 ModalButton：弹窗内的页面</h3>
+<p><code>ModalButton</code> 的生命周期：</p>
+<ol>
+  <li><code>beforeOpen(props, messageApi)</code> 校验；返回 <code>{ open: false }</code> 阻止打开；可以顺便返回新的 <code>data</code> 作为弹窗数据；</li>
+  <li>根据 <code>shellType</code> 打开 <code>Modal</code> 或 <code>Drawer</code>，内部渲染 <code>&lt;ReportPage page={page} dataSource={newData} ... /&gt;</code>；</li>
+  <li>点击确定：如果配置了 <code>request</code>，取 <code>pageRef.current.dataSource</code> 作为提交数据调用 <code>quickRquest</code>；成功后调用外层 <code>onFinish</code> 并关闭，失败时保持打开；</li>
+  <li>没有 <code>request</code> 时，确定只关闭弹窗。</li>
+</ol>
+
+<h3>6.4 表单类动作与上传下载</h3>
+<ul>
+  <li><code>ModalForm</code>：按钮 + 弹窗内嵌 <code>BetaSchemaForm</code>，支持 <code>columns</code> / <code>schemaForm</code>，提交走 <code>quickRquest</code>；</li>
+  <li><code>SearchForm</code>：页面查询表单，<code>columns</code> 支持 <code>valueType</code>、<code>fieldProps</code>、<code>valueEnum</code>、<code>request</code>（远程选项）等；</li>
+  <li><code>UploadButton</code>：上传弹窗和上传流程封装在 <code>UploadButton/uploads.tsx</code>；开源版把内部登录 token 读取换成了可选的 <code>localStorage['page-runtime-token']</code>；</li>
+  <li><code>DownloadExcel</code> / <code>DropdownButton</code> / <code>BatchHandling</code>：分别封装导出表单、下拉批量动作、批量处理进度弹窗。</li>
+</ul>
+
+<h3>6.5 组件输入输出模型</h3>
+<p>在实现上，运行时使用的组件可以分成两类：</p>
+<ul>
+  <li><strong>纯展示组件</strong>：数据经 props 进入，只负责输出视图，不修改上游状态；</li>
+  <li><strong>受控输入组件</strong>：通过 <code>value</code>（或表单库的数据源）接收当前值，通过 <code>onChange</code> / <code>onFinish</code> / 表单实例向上提交修改。</li>
+</ul>
+<p>运行时负责把这两类组件接到同一份页面数据上。跨级数据读取通过 <code>parentProps</code> 数组传递；<code>StoreContext.tsx</code> 里提供了 <code>useReducer</code> + 双 Context（value / dispatch）的 <code>StoreProvider</code>、<code>useStore</code>、<code>useStoreDispatch</code>，但目前没有接入主渲染流程。</p>
+
+<h2 id="s7">七、类型系统与扩展点</h2>
+<p>协议的可维护性依赖 TypeScript 联合类型和交叉类型：</p>
+<ul>
+  <li><code>PageType.content</code> 用判别联合区分不同节点；每个分支要么直接使用组件 Props，要么用 <code>Omit</code> 去掉由运行时接管的字段；</li>
+  <li><code>TableType extends Omit&lt;AgTableProps, 'loading' | 'rowData' | 'onGridReady' | 'totalCount' | 'paginationParams' | 'pageChanged' | 'onFinish'&gt;</code>，再补充 <code>type: 'table'</code>、<code>defaultPageSize</code>、<code>dataIndex</code>、<code>title</code>；</li>
+  <li><code>ModalButtonType</code> 用 <code>shellType: 'modal' | 'drawer'</code> 区分外壳，并交叉对应的 Modal / Drawer 属性；</li>
+  <li><code>RowType</code>、<code>requestObjType</code>、<code>RequestOptions</code> 等类型同时充当配置文档；</li>
+  <li>格式化 token 定义为 <code>FormatType = keyof typeof formatConfigs | 'date' | 'time' | 'dateTime'</code>，新增格式只需要改 <code>formatConfigs</code>。</li>
+</ul>
+<p>运行时保留的扩展点：</p>
+<ol>
+  <li><code>node</code> 内容节点：直接返回 ReactNode，或接收当前 <code>dataSource</code> 的函数；</li>
+  <li>函数式 <code>request</code>：绕过配置式请求流程，自行实现请求、错误提示和返回结构；</li>
+  <li><code>RowType</code> 的 <code>ReactNode</code> 分支：可传入任意节点或接收 <code>dataSource / formData / onFinish</code> 的函数；</li>
+  <li><code>setRequestTransport</code>：替换底层网络实现；</li>
+  <li>通过 <code>...item</code> 将未接管的属性透传给 antd / ag-grid 组件。</li>
+</ol>
+<p>这些扩展点的直接代价是配置的约束变弱：如果页面大量使用函数式请求和自定义 <code>node</code>，运行时能保证的统一行为只剩下外壳和部分数据流。</p>
+
+<h2 id="s8">八、开源抽离与工程处理</h2>
+<p>开源仓库 <a href="https://github.com/LiShaozheli/page-runtime">LiShaozheli/page-runtime</a> 的源代码来自内部页面引擎的 <code>src/components/PageComponent</code> 目录。抽离时做了以下处理：</p>
+<table>
+  <thead><tr><th>类别</th><th>原内部版本</th><th>开源版本</th></tr></thead>
+  <tbody>
+    <tr><td>请求客户端</td><td>引用宿主项目请求模块、<code>umi-request</code> 类型和配置</td><td>新增通用 <code>fetch</code> 实现与 <code>RequestOptions</code>、<code>RequestTransport</code>；页面请求写法不变</td></tr>
+    <tr><td>列视图个性化</td><td><code>CustomView</code> 调用内部服务读取 / 保存列视图</td><td>整块移除，<code>rowComponents</code> 不再注入自定义视图；对应类型字段同步删除</td></tr>
+    <tr><td>antd 前缀 / 微前端判断</td><td><code>ConfigProvider prefixCls="ty"</code>、宿主工具函数</td><td>去掉固定前缀；本地实现通用的 <code>isQiankunSlave()</code></td></tr>
+    <tr><td>登录 token</td><td><code>UploadButton/uploads.tsx</code> 从内部工具读取 token</td><td>改为读取可选的 <code>localStorage['page-runtime-token']</code></td></tr>
+    <tr><td>样式</td><td>Umi / Webpack 环境下的 Less Modules 导入</td><td>文件改为 <code>index.module.less</code> 以适配 Vite</td></tr>
+    <tr><td>轮询</td><td><code>useRequest</code> 在未传 <code>pollingrequest</code> 时仍执行空服务</td><td>增加 <code>ready: Boolean(pollingrequest?.request)</code>，空配置不执行</td></tr>
+  </tbody>
+</table>
+<p>构建和运行环境：</p>
+<ul>
+  <li>React 18、TypeScript 5、Vite 5、Ant Design 5、<code>@ant-design/pro-components</code> 2.8、ag-grid 27.3、ahooks 3.7、BigNumber.js 9、lodash-es 4、dayjs 1；</li>
+  <li>Demo 在 <code>src/demo/App.tsx</code>：完全离线，使用 mock 请求函数模拟分页和筛选；表格配置了 <code>selectTable</code>、<code>EffectButton</code> 核对选中行、<code>ModalButton</code> 嵌套说明页；</li>
+  <li>仓库脚本：<code>npm run dev</code>、<code>npm run typecheck</code>、<code>npm run build</code>；</li>
+  <li>验证结果（2026-12-16）：<code>typecheck</code> 通过，Vite 构建通过；Playwright 在本地与 GitHub Pages 上验证：初始 10 行、搜索“远山”剩 5 行、重置回 10 行、弹窗打开、勾选 1 行后点击“核对选中行”提示成功，浏览器控制台无错误；</li>
+  <li>仓库 <code>gh-pages</code> 分支存放构建产物，GitHub Pages 地址为 <a href="https://lishaozheli.github.io/page-runtime/">https://lishaozheli.github.io/page-runtime/</a>。</li>
+</ul>
+
+<h2 id="s9">九、已知限制与后续规划</h2>
+<h3>9.1 已知限制</h3>
+<ol>
+  <li><strong>跨节点数据流未统一</strong>：目前依赖 <code>parentProps</code>、ref 和回调在组件间传递数据和刷新信号。页面嵌套加深时，配置和组件中会出现重复的上下文拼装与转发代码；<code>StoreContext</code> 未接入 <code>Report</code>。</li>
+  <li><strong>配置协议与业务语义耦合</strong>：<code>RowType</code> 中部分动作组件（如 <code>UploadButton</code>、<code>ModalForm</code>）带有较强业务假设；扩展新动作时往往需要同时修改 <code>RowComponents</code> 的联合类型和渲染分支。</li>
+  <li><strong>类型维护成本较高</strong>：多层交叉类型、<code>Omit</code> 与历史遗留字段（例如运行时使用 <code>type: 'form'</code>，类型定义以 <code>SearchFormPorps</code> 为准）会增加阅读和升级成本。</li>
+  <li><strong>测试覆盖不足</strong>：当前只做了构建、类型检查和一次 Playwright 端到端脚本验证，没有成体系的单元测试与回归用例。</li>
+  <li><strong>原内部版本场景有限</strong>：内部版本仅用于作者参与的定制项目，没有在团队层面推广；当前开源版仍属实验性抽离，API 可能调整，不建议直接用于生产。</li>
+</ol>
+
+<h3>9.2 后续规划</h3>
+<ol>
+  <li><strong>页面级数据 store</strong>：为 <code>ReportPage</code> 增加 React Context + 外部 store，节点通过 selector 订阅、通过 action 修改；用 store 替代大部分 <code>parentProps</code> 手动透传，保留 ref 作为与第三方组件（如 ag-grid）的互操作边界；</li>
+  <li><strong>可序列化动作模型</strong>：把常用交互（<code>set</code>、<code>request</code>、<code>validate</code>、<code>openModal</code>、<code>refresh</code>）抽成 JSON 可表达的动作描述，函数仅作为扩展点；</li>
+  <li><strong>Schema 校验与 AI 配置生成</strong>：为页面协议输出 JSON Schema，AI 生成页面配置后先做 schema 校验再渲染，配合截图或 DOM 断言验收；</li>
+  <li><strong>测试与文档</strong>：补充 Vitest 单元测试（QuickRequest、Report 取数 / 分页 / 轮询、handleColumns）、Playwright 交互用例，以及每个支持节点的配置文档；</li>
+  <li><strong>包拆分</strong>：按依赖拆为 <code>@page-runtime/core</code>、<code>@page-runtime/ag-grid</code>、<code>@page-runtime/pro-form</code> 等包，减少不使用 ag-grid 或 ProComponents 时的安装体积。</li>
+</ol>
 
 <hr>
-<p>这套东西没变成什么大平台，甚至没在团队里留下来。不过做完它之后，我看页面的方式变了：先看数据怎么流、状态有哪些、哪些变化是有限的，再去想 JSX 怎么摆。这个习惯后来一直跟着我。</p>
+<p>小结：PageRuntime 的核心是一份类型化的页面协议和一层运行时。页面配置负责描述结构与动作，运行时负责请求、分页、表格、弹窗与状态同步。它目前适合作为中后台 CRUD 页面配置化的参考实现，离生产可用的通用低代码框架还有距离，后续工作集中在统一数据流、减少宿主与业务耦合、补测试和类型收敛上。</p>
 
 <div class="end-links">
-  <a href="https://lishaozheli.github.io/page-runtime/" target="_blank" rel="noopener">打开在线 Demo ↗</a>
+  <a href="https://lishaozheli.github.io/page-runtime/" target="_blank" rel="noopener">在线 Demo ↗</a>
   <a href="https://github.com/LiShaozheli/page-runtime" target="_blank" rel="noopener">GitHub: LiShaozheli/page-runtime ↗</a>
+  <a href="https://github.com/LiShaozheli/page-runtime/blob/main/docs/design.md" target="_blank" rel="noopener">docs/design.md ↗</a>
   <a href="index.html">← 回作品集</a>
 </div>
 
