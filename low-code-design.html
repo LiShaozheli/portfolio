@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PageRuntime：数据驱动的 React 页面引擎设计与实现 · 李绍哲</title>
-<meta name="description" content="PageRuntime 设计与实现：以数据描述页面、组件和交互为核心思想，介绍页面协议、请求层、组件模型、共享响应式数据层的现状，以及后端元数据与可视化编辑的目标架构。">
+<meta name="description" content="PageRuntime 设计与实现：核心设计思想、页面协议、请求层、组件模型、代码量对比、AI 编程时代的意义、与开源低代码平台的对比及代码质量与架构评价。">
 <meta name="author" content="李绍哲">
 <style>
 :root{--bg:#07110e;--panel:#0b1a16;--panel2:#0f231d;--ink:#eef6f1;--muted:#a9c0b4;--dim:#80998d;--line:rgba(198,255,226,.13);--line2:rgba(198,255,226,.24);--mint:#91f2c6;--amber:#ffc37a;--blue:#8ecbff;--sans:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;--mono:"Cascadia Code",Consolas,"SFMono-Regular",monospace}
@@ -68,8 +68,8 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
 <section class="hero"><div class="wrap">
   <span class="eyebrow">Technical Notes · PageRuntime 0.1.0</span>
   <h1>PageRuntime：<br>数据驱动的 React 页面引擎设计与实现</h1>
-  <p class="sub">从“数据描述页面与交互”这一设计思想出发，说明 PageRuntime 的背景与收益、页面协议、请求层、组件模型、共享响应式数据层的当前实现，以及面向后端保存 UI 元数据和可视化配置的目标架构。</p>
-  <div class="meta"><span>李绍哲</span><span>2026-12-16</span><span>PageRuntime 0.1.0</span><span>约 18 分钟阅读</span></div>
+  <p class="sub">从“数据描述页面与交互”这一设计思想出发，说明 PageRuntime 的背景与收益、页面协议、请求层、组件模型、共享响应式数据层的当前实现，并讨论 AI 编程时代的作用、与开源低代码平台的对比和代码质量评价。</p>
+  <div class="meta"><span>李绍哲</span><span>2026-12-16</span><span>PageRuntime 0.1.0</span><span>约 22 分钟阅读</span></div>
   <div class="hero-links">
     <a href="https://github.com/LiShaozheli/page-runtime" target="_blank" rel="noopener">GitHub 仓库 ↗</a>
     <a href="https://lishaozheli.github.io/page-runtime/" target="_blank" rel="noopener">在线 Demo ↗</a>
@@ -86,9 +86,11 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
       <li><a href="#s6">表格层 AgTable</a></li>
       <li><a href="#s7">动作组件与嵌套页面</a></li>
       <li><a href="#s8">类型系统与扩展点</a></li>
-      <li><a href="#s9">开源抽离与工程处理</a></li>
-      <li><a href="#s10">选型说明：为什么不直接用现成的低代码平台</a></li>
-      <li><a href="#s11">已知限制与后续规划</a></li>
+      <li><a href="#s9">工程实现与代码组成</a></li>
+      <li><a href="#s10">AI 编程时代的意义</a></li>
+      <li><a href="#s11">与开源低代码平台的对比与选型</a></li>
+      <li><a href="#s12">代码质量与架构评价</a></li>
+      <li><a href="#s13">已知限制与后续规划</a></li>
     </ol>
   </nav>
 </div></section>
@@ -323,7 +325,7 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
 </ol>
 
 <h3>5.2 传输层替换</h3>
-<p>内部版本的传输层使用当时项目的请求模块和 <code>umi-request</code>。开源版换成默认的 <code>fetch</code> 实现：</p>
+<p><code>QuickRequest</code> 用 <code>RequestTransport</code> 把“如何发送请求”与页面协议解耦，默认实现基于 <code>fetch</code>：</p>
 <pre><code><span class="k">const</span> defaultTransport: RequestTransport = async (url, options) =&gt; {
   <span class="k">const</span> { method = <span class="s">'POST'</span>, headers = {}, data, params, ...rest } = options;
   <span class="c">// GET 的 params 拼到 query string；POST 的 data 以 JSON 发送</span>
@@ -440,7 +442,7 @@ setDatas(requestListData);</code></pre>
 <ul>
   <li><code>ModalForm</code>：按钮 + 弹窗内嵌 <code>BetaSchemaForm</code>，支持 <code>columns</code> / <code>schemaForm</code>，提交走 <code>quickRquest</code>；</li>
   <li><code>SearchForm</code>：页面查询表单，<code>columns</code> 支持 <code>valueType</code>、<code>fieldProps</code>、<code>valueEnum</code>、<code>request</code>（远程选项）等；</li>
-  <li><code>UploadButton</code>：上传弹窗与流程封装在 <code>UploadButton/uploads.tsx</code>；开源版把内部登录 token 读取替换为可选的 <code>localStorage['page-runtime-token']</code>；</li>
+  <li><code>UploadButton</code>：上传弹窗与流程封装在 <code>UploadButton/uploads.tsx</code>；上传请求的鉴权头从可选的 <code>localStorage['page-runtime-token']</code> 读取，宿主可以按自己的登录态方案替换；</li>
   <li><code>DownloadExcel</code> / <code>DropdownButton</code> / <code>BatchHandling</code>：分别封装导出表单、下拉批量动作、批量处理进度弹窗。</li>
 </ul>
 
@@ -473,52 +475,95 @@ setDatas(requestListData);</code></pre>
 <p>扩展点保证了特殊交互可以回到 React 实现，但也削弱了页面协议的约束力。按照第 1.4 节的目标形态，函数和 <code>node</code> 更适合作为受控的扩展机制，而不应成为页面元数据后端化和可视化编辑的主要方式；当前版本尚未做这一层收敛。</p>
 <p>以新增一个动作组件为例，当前的接入步骤是：实现组件本体与 Props；在 <code>RowType</code> 联合类型中加入新分支（内容节点则在 <code>PageType.content</code> 中加入分支）；在 <code>RowComponents</code> 或 <code>Report</code> 的分发分支中渲染该组件；最后按需通过 <code>request</code>、<code>parentProps</code>、<code>gridApi</code>、ref 等运行时上下文接入页面数据。前几步属于组件声明与注册，第四步的数据接入是当前数据流设计带来的额外代码；共享响应式数据层落地后，组件可以直接订阅和派发 action，第四步的大部分模板代码就不再需要。</p>
 
-<h2 id="s9">九、开源抽离与工程处理</h2>
-<p>开源仓库 <a href="https://github.com/LiShaozheli/page-runtime">LiShaozheli/page-runtime</a> 的源代码来自内部页面引擎的 <code>src/components/PageComponent</code> 目录。抽离时做了以下处理：</p>
+<h2 id="s9">九、工程实现与代码组成</h2>
+<p>PageRuntime 是一个可以独立运行的 React 18 + Vite 5 + TypeScript 5 项目。运行时源码位于 <code>src/components/PageComponent</code>，按职责分目录：</p>
 <table>
-  <thead><tr><th>类别</th><th>原内部版本</th><th>开源版本</th></tr></thead>
+  <thead><tr><th>模块</th><th>主要文件</th><th>职责</th></tr></thead>
   <tbody>
-    <tr><td>请求客户端</td><td>引用宿主项目请求模块、<code>umi-request</code> 类型和配置</td><td>新增通用 <code>fetch</code> 实现与 <code>RequestOptions</code>、<code>RequestTransport</code>；页面请求写法不变</td></tr>
-    <tr><td>列视图个性化</td><td><code>CustomView</code> 调用内部服务读取 / 保存列视图</td><td>整块移除，<code>rowComponents</code> 不再注入自定义视图；对应类型字段同步删除</td></tr>
-    <tr><td>antd 前缀 / 微前端判断</td><td><code>ConfigProvider prefixCls="ty"</code>、宿主工具函数</td><td>去掉固定前缀；本地实现通用的 <code>isQiankunSlave()</code></td></tr>
-    <tr><td>登录 token</td><td><code>UploadButton/uploads.tsx</code> 从内部工具读取 token</td><td>改为读取可选的 <code>localStorage['page-runtime-token']</code></td></tr>
-    <tr><td>样式</td><td>Umi / Webpack 环境下的 Less Modules 导入</td><td>文件改为 <code>index.module.less</code> 以适配 Vite</td></tr>
-    <tr><td>轮询</td><td><code>useRequest</code> 在未传 <code>pollingrequest</code> 时仍执行空服务</td><td>增加 <code>ready: Boolean(pollingrequest?.request)</code>，空配置不执行</td></tr>
+    <tr><td>页面壳与内容渲染</td><td><code>ReportPage/index.tsx</code>、<code>report.tsx</code>、<code>typing.d.ts</code></td><td>页面容器、Tabs、数据加载与分页、查询表单 / 表格 / 动作的分发、ref API、类型协议</td></tr>
+    <tr><td>请求</td><td><code>QuickRequest/index.tsx</code></td><td>函数 / 配置两种请求通道、前后置处理、<code>RequestTransport</code> 抽象与默认 fetch 实现</td></tr>
+    <tr><td>查询表单</td><td><code>searchForm/index.tsx</code>、<code>index.module.less</code></td><td>基于 ProComponents <code>BetaSchemaForm</code> 的查询区渲染与折叠 / 展开</td></tr>
+    <tr><td>表格</td><td><code>AgTable/index.tsx</code>、<code>utils.tsx</code>、<code>typing.d.ts</code>、三个编辑器、<code>index.module.less</code></td><td>ag-grid 27 封装、列加工、命名格式化、日期 / 数字 / 下拉编辑器、分页条同步、行选择</td></tr>
+    <tr><td>行内动作</td><td><code>RowComponents/index.tsx</code> 与 <code>EffectButton</code>、<code>ModalButton</code>、<code>ModalForm</code>、<code>UploadButton</code>、<code>DownloadExcel</code>、<code>DropdownButton</code>、<code>BatchHandling</code>、<code>Operation</code></td><td>按 <code>RowType</code> 分发动作；各动作自己管理请求、loading、弹窗 / 抽屉开关、提交与刷新</td></tr>
+    <tr><td>布局容器</td><td><code>GridLayout</code>、<code>NewCollapse</code>、<code>ModalButton</code>（Modal / Drawer 外壳）</td><td>提供嵌套容器的展示结构，内部继续渲染 <code>ReportPage</code></td></tr>
+    <tr><td>状态容器雏形</td><td><code>StoreContext.tsx</code></td><td><code>useReducer</code> + 双 Context 的早期实现，尚未接入主流程</td></tr>
+    <tr><td>本地工具</td><td><code>src/utils/format.ts</code>、<code>generateUUIDv4.ts</code>、<code>authority.ts</code>、<code>token.ts</code></td><td>数值格式化、UUID、通用 qiankun 子应用判断、可选的上传 token 读取</td></tr>
   </tbody>
 </table>
-<p>构建和运行环境：</p>
+<p>其它实现上的事实：</p>
 <ul>
-  <li>React 18、TypeScript 5、Vite 5、Ant Design 5、<code>@ant-design/pro-components</code> 2.8、ag-grid 27.3、ahooks 3.7、BigNumber.js 9、lodash-es 4、dayjs 1；</li>
-  <li>Demo 位于 <code>src/demo/App.tsx</code>，完全离线：mock 请求函数模拟分页和筛选，表格配置了 <code>selectTable</code> 与 <code>EffectButton</code> 核对选中行，<code>ModalButton</code> 嵌套说明页；</li>
-  <li>脚本：<code>npm run dev</code>、<code>npm run typecheck</code>、<code>npm run build</code>；</li>
-  <li>验证结果（2026-12-16）：<code>typecheck</code> 通过，Vite 构建通过；Playwright 在本地与 GitHub Pages 验证：初始 10 行、搜索“远山”剩 5 行、重置回 10 行、弹窗打开、勾选 1 行点击“核对选中行”提示成功，浏览器控制台无错误；</li>
-  <li><code>gh-pages</code> 分支存放构建产物，GitHub Pages 地址为 <a href="https://lishaozheli.github.io/page-runtime/">https://lishaozheli.github.io/page-runtime/</a>。</li>
+  <li>传输层通过 <code>RequestTransport</code> 抽象，默认实现基于 <code>fetch</code>：GET 参数拼 query，POST 数据发 JSON，后端若返回 <code>{ error, data }</code> 信封则透传，否则包装为统一结构；调用 <code>setRequestTransport()</code> 可以替换为宿主已有的请求库或本地 mock；</li>
+  <li>数值格式化使用 BigNumber.js，<code>ValueFormatter</code> 根据格式 token（如 <code>N2</code>、<code>N2%</code>、<code>NK2CNY</code>）和 <code>valueEnum</code> 输出显示文本；</li>
+  <li>样式使用 Less Modules（<code>index.module.less</code>）适配 Vite；主题通过 antd <code>ConfigProvider</code> 接入，不绑定固定前缀；</li>
+  <li>仓库包含完全离线的 Demo（<code>src/demo/App.tsx</code> 与本地 mock 数据），以及 <code>docs/design.md</code>、<code>bench/</code> 下的可复算代码量基准和 MIT 许可。</li>
 </ul>
+<p>依赖：React 18、TypeScript 5、Vite 5、Ant Design 5、<code>@ant-design/pro-components</code> 2.8、ag-grid 27.3、ahooks 3.7、BigNumber.js 9、lodash-es 4、dayjs 1。仓库脚本：<code>npm run dev</code>、<code>npm run typecheck</code>、<code>npm run build</code>、<code>npm run bench:measure</code>。</p>
+<p>验证结果（2026-12-16）：<code>typecheck</code> 通过、Vite 构建通过；Playwright 在本地与 GitHub Pages 验证：初始 10 行、搜索“远山”剩 5 行、重置回 10 行、弹窗打开、勾选 1 行点击“核对选中行”提示成功，浏览器控制台无错误。构建产物部署在 <code>gh-pages</code> 分支，在线地址为 <a href="https://lishaozheli.github.io/page-runtime/">https://lishaozheli.github.io/page-runtime/</a>。</p>
 
-<h2 id="s10">十、选型说明：为什么不直接用现成的低代码平台</h2>
-<p>经常会被问到：市面上已经有这么多低代码平台，为什么还要自己写一套？先说明边界：对于以拖拽搭建标准表单、审批流或报表为主，且平台已有组件能直接覆盖的场景，成熟平台往往功能更完整，有现成的可视化设计器、物料生态和社区支持，直接用它们是合理选择。PageRuntime 面向的是以 React 代码为交付物、页面模式相对集中、需要深度定制与自主可控的场景。选择自研主要有三点考虑。</p>
-<h3>10.1 代码自主可控，功能扩展不受平台边界限制</h3>
-<p>任何现成平台的功能再丰富，也总会遇到没有覆盖到的业务交互。此时要么等平台支持，要么按其插件 / 扩展协议做二次开发，仍然受上游架构、版本节奏和扩展机制约束，排查问题也常常只能在平台黑盒之外绕。自研的运行时、协议和组件都在自己的仓库里，缺少某个功能时可以直接按照组件规则实现并接入，性能、交互和数据流也可以按项目需要调整，不需要等外部排期。</p>
-<h3>10.2 代码轻量，依赖与体积可控</h3>
-<p>现成平台为了覆盖尽量多的场景，通常会带可视化设计器、物料市场、流程引擎、权限与数据源管理等大量模块，完整引入后体积和运行时负担较重，即使项目只用其中一部分。PageRuntime 目前只有页面运行时与常用组件：开源仓库运行时源码 31 个 <code>.ts/.tsx</code> 文件、约 4,465 行；Demo 构建后的 JS 约 3.1 MB（gzip 约 876 KB）、CSS 约 0.31 MB，并且包含了 React、Ant Design、ProComponents、ag-grid 这些基础依赖。没有编辑器、物料市场等平台模块，组件和依赖可以按需裁剪或替换，问题定位也只需要看自己的代码。</p>
-<h3>10.3 学习与接入成本低</h3>
-<p>PageRuntime 的页面配置就是 React / TypeScript 对象，字段和组件属性沿用 Ant Design、ProComponents、ag-grid 的用法，类型定义直接提供编辑器提示；熟悉 React 的开发者主要需要了解 <code>PageModel</code>、请求和动作协议，不需要再学一套独立的平台操作方式、专有 DSL、插件生命周期与升级流程。需要如实说明的代价是：自研没有成熟平台的现成可视化编辑器和物料生态，长期维护、文档、测试与升级都要自己承担；本项目也还没有实现可视化编辑器。如果团队缺少 React 维护能力，或者页面形态非常发散，现成平台或直接使用 React 组件库可能更合适。</p>
+<h2 id="s10">十、AI 编程时代的意义</h2>
+<p>AI 编程工具让“生成一个能跑起来的 CRUD 页面”变得便宜，手写模板代码的价值确实在下降。在这种情况下，页面引擎的意义不再只是省下敲键盘的时间，而是为生成结果提供一个受约束、可验证、可复用的运行时。我的判断有四点。</p>
+<h3>10.1 给 AI 生成结果一个确定的落点</h3>
+<p>如果让模型直接写整页 JSX 和事件回调，每次生成的结构、状态管理、错误处理和边界行为都可能不同，代码审查和回归成本很高。把目标变成 <code>PageModel</code> 配置后，模型主要决定字段、列、操作和接口；查询、重置、分页、loading、弹窗、错误提示等通用行为由同一套运行时保证。生成结果更可预测，出问题也更容易定位到具体配置或某个通用组件。</p>
+<h3>10.2 降低评审、校验与回归成本</h3>
+<p>页面配置是结构化数据，可以做 JSON Schema 校验、字段级 diff、快照与端到端测试；相比在几百行手写组件里做 diff，审阅一个配置的变更范围要小得多。很多过去“修了一个页面，另一个页面又出现”的问题，在运行时里只有一份实现，改一次覆盖所有页面。</p>
+<h3>10.3 人和 AI 的分工更清晰</h3>
+<p>AI 擅长按已有模式批量生成页面配置；人的工作转向设计数据契约、组件能力边界、特殊交互和验收标准。组件库和运行时是更稀缺、更值得长期维护的资产，页面配置变成可批量生产和维护的内容；可视化编辑器与 AI 可以作为同一份 schema 的两个输入源。</p>
+<h3>10.4 当前版本与这个目标的距离</h3>
+<p>PageRuntime 0.1.0 还不能被当作“AI 直接生成即可运行”的完整目标：页面协议里允许 <code>node</code> 渲染函数、函数式 <code>request</code>、<code>ReactNode</code> 行内容和 <code>beforeOpen</code> 等不可序列化的扩展点，也没有 JSON Schema 校验、组件注册表 / 版本管理和共享响应式数据层。如果 AI 生成的页面仍需要大量手写 <code>node</code> 与回调，运行时带来的约束优势会被削弱。协议越可序列化、组件越标准，AI 生成的可控性越高；这也是后续把动作模型与数据层收敛为可序列化协议的动因。</p>
 
-<h2 id="s11">十一、已知限制与后续规划</h2>
-<h3>11.1 已知限制</h3>
+<h2 id="s11">十一、与开源低代码平台的对比与选型</h2>
+<p>“低代码”覆盖的范围很宽：有页面渲染框架、表单引擎、可视化搭建引擎，也有完整的内部工具平台，它们不在同一层。PageRuntime 是嵌入 React 项目的页面运行时与协议，不带可视化设计器，直接比较代码行数或功能数量并不公平。下面按定位和架构特点，把它与几个有代表性的开源项目放在一起看（仅作定性架构对比，不涉及性能跑分）：</p>
+<table>
+  <thead><tr><th>项目</th><th>定位与架构特点</th><th>与 PageRuntime 的关系</th></tr></thead>
+  <tbody>
+    <tr><td><a href="https://github.com/baidu/amis" target="_blank" rel="noopener">Baidu Amis</a></td><td>JSON 配置驱动的页面渲染框架。通过 renderer 注册表把 schema 映射为 React 组件，带表达式、数据域、组件间联动、动作和较完整的组件生态。</td><td>最接近的同类参照。Amis 在组件覆盖、表达式与数据绑定能力、文档、社区和治理上远大于 PageRuntime；PageRuntime 的页面协议小得多，直接使用 React/TS 对象，阅读和按团队需要修改的成本低，适合只做 CRUD 运行时的场景。</td></tr>
+    <tr><td><a href="https://github.com/alibaba/formily" target="_blank" rel="noopener">Alibaba Formily</a></td><td>Schema 驱动的表单方案，核心是字段模型、响应式 observable、校验、联动和 effects 系统，专注表单领域。</td><td>表单状态管理和联动的架构比 PageRuntime 更系统、更深入。PageRuntime 没有重造表单内核，而是直接复用 ProComponents 的 <code>BetaSchemaForm</code>；它的重心在页面级协议、请求、表格与动作的整合。</td></tr>
+    <tr><td><a href="https://github.com/alibaba/lowcode-engine" target="_blank" rel="noopener">Alibaba Low-Code Engine</a></td><td>低代码引擎：设计器内核、物料体系、设置器、出码与插件化微内核，面向搭建平台和物料治理，生态较大。</td><td>在不同层：它解决“怎么可视化搭建和管理物料”，PageRuntime 解决“配置如何被渲染和运行”。PageRuntime 更轻、更贴近代码库，但没有可视化编辑器、物料市场、版本迁移和插件生态。</td></tr>
+    <tr><td><a href="https://github.com/appsmithorg/appsmith" target="_blank" rel="noopener">Appsmith</a> / <a href="https://github.com/ToolJet/ToolJet" target="_blank" rel="noopener">ToolJet</a></td><td>开源的内部工具 / 应用搭建平台：可视化画布、组件库、数据源连接器、用户权限和部署运维配套，偏平台型产品。</td><td>面向希望少写代码快速搭建内部应用的用户，整套系统更重、更完整；PageRuntime 以 npm 依赖 + 页面配置的方式嵌入 React 应用，体积和心智负担小得多，但数据源、权限、部署、可视化编辑都要自己接。</td></tr>
+  </tbody>
+</table>
+<p>在架构与代码规模上，可以得出几个判断。第一，PageRuntime 的运行时内核只有 31 个 <code>.ts/.tsx</code> 文件、约 4,465 行（含类型和注释），Demo 构建产物 JS 约 3.1 MB（gzip 约 876 KB）、CSS 约 0.31 MB，还包含 React、Ant Design、ProComponents、ag-grid 这些基础依赖；它没有编辑器、物料市场、流程引擎等模块，在“React 配置驱动页面运行时”这一层属于很小的实现，单页接入时可以只按需使用其中一部分。第二，成熟开源项目的很多代码量来自真实必要的复杂度：大量组件、表达式解析、数据源、无障碍、国际化、版本兼容、文档与回归测试，这些不能都算作“臃肿”；本项目的简洁有一部分来自把范围收窄到 CRUD 页面，而不是在所有能力上都更优雅。第三，PageRuntime 在数据绑定、表单 reactive 架构、协议可序列化和生态治理上明显落后于 Amis / Formily / Low-Code Engine；它做得好的地方是领域抽象紧凑、递归页面/动作协议直接服务自身场景、几乎不重造表单和表格内核、用较少的代码把常用 CRUD 页面模式覆盖住。</p>
+<h3>11.1 选型时看重的三点</h3>
 <ol>
-  <li><strong>跨节点共享响应式数据层未实现</strong>：当前依赖 <code>parentProps</code>、ref 和回调在节点间传递和刷新数据。页面结构加深时，重复拼装上下文与转发代码会增加；<code>StoreContext</code> 尚未接入主流程，这是与第 1.3 节目标差距最大的一项；</li>
-  <li><strong>动作与页面协议未完全可序列化</strong>：<code>node</code> 渲染函数、函数式 <code>request</code>、<code>ReactNode</code> 行内容以及 <code>beforeOpen</code> 等函数覆盖了部分场景，但它们不能直接存入后端作为 UI 元数据；要实现第 1.4 节的目标形态，需要把常用动作抽成 JSON 可表达的描述，函数收敛为受控扩展点；</li>
-  <li><strong>部分动作组件带有业务假设</strong>：如 <code>UploadButton</code>、<code>ModalForm</code> 的参数设计和内部流程偏具体业务，扩展新动作时需要同时修改 <code>RowComponents</code> 的联合类型和渲染分支；</li>
-  <li><strong>类型维护成本较高</strong>：多层交叉类型、<code>Omit</code> 与历史遗留字段（例如运行时使用 <code>type: 'form'</code>，类型定义以 <code>SearchFormPorps</code> 为准）会增加阅读与升级成本；</li>
-  <li><strong>测试与版本状态</strong>：目前只完成类型检查、构建和一次 Playwright 端到端验证，没有成体系的单元测试与回归用例；当前 0.1.0 为实验性抽离版本，API 可能调整，不适合直接用于生产。</li>
+  <li><strong>代码自主可控，功能扩展不受平台边界限制。</strong>任何现成平台的功能再丰富，也总会遇到没有覆盖到的业务交互。此时要么等平台支持，要么按其插件 / 扩展协议做二次开发，仍受上游架构、版本节奏和扩展机制约束；排查问题也常常只能在平台黑盒之外绕。自研的运行时、协议和组件都在自己的仓库里，缺少某个功能时可以直接按照组件规则实现并接入，性能、交互和数据流也可以按项目需要调整。</li>
+  <li><strong>代码轻量，依赖与体积可控。</strong>现成平台为了覆盖尽量多的场景，通常会带可视化设计器、物料市场、流程引擎、权限与数据源管理等大量模块，完整引入后体积和运行时负担较重。PageRuntime 目前只有页面运行时与常用组件，没有这些平台模块，组件和依赖可以按需裁剪或替换，问题定位也只需要看自己的代码。</li>
+  <li><strong>学习与接入成本低。</strong>PageRuntime 的页面配置就是 React / TypeScript 对象，字段和组件属性沿用 Ant Design、ProComponents、ag-grid 的用法，类型定义直接提供编辑器提示；熟悉 React 的开发者主要需要了解 <code>PageModel</code>、请求和动作协议，不需要再学一套独立的平台操作方式、专有 DSL、插件生命周期与升级流程。</li>
 </ol>
+<p>也需要说清代价：选择成熟平台可以换来现成的可视化编辑器、组件生态、社区和长期维护；自研意味着这些都要自己承担，本项目也还没有实现可视化编辑器和正式的单测。如果团队缺少 React 维护能力、需要非开发者直接拖拽搭建，或者页面形态非常发散，现成平台或直接用 React 组件库可能更合适。</p>
 
-<h3>11.2 后续规划</h3>
+<h2 id="s12">十二、代码质量与架构评价</h2>
+<p>下面尽量按工程标准而不是宣传口径来评价当前 0.1.0，评价对象是开源仓库里的代码。</p>
+<h3>12.1 做得好的地方</h3>
+<ul>
+  <li><strong>领域抽象抓得准。</strong>把“页面”建模成可递归的数据：整页、Tabs、弹窗、抽屉、栅格、折叠面板都复用 <code>PageType</code>，容器通过嵌套组合而不是新造协议；动作以 <code>RowType</code> 判别联合定义，组件自己管理生命周期。这套抽象能覆盖大量中后台页面，不是把业务字段硬编码成 if/else。</li>
+  <li><strong>页面侧代码密度高。</strong>运行时 31 个文件 4,465 行，换来查询表单、分页表格、编辑器、行选择、弹窗 / 抽屉嵌套、上传下载、批量处理和轮询等一整套能力；同一功能页面的对比里，简单页面物理行减少 37.9%，复杂页面减少 58.3%（口径见第 2 节）。在页面这一层，确实做到了用较少配置描述较多功能。</li>
+  <li><strong>没有重复造轮子。</strong>表单交给 ProComponents，表格交给 ag-grid，自己只做协议、适配与编排；网络层抽成可替换的 <code>RequestTransport</code>；扩展点允许回到 React。这比把所有能力自己写一遍更克制。</li>
+  <li><strong>类型与 IDE 体验。</strong><code>PageModelType</code>、<code>TableType</code>、<code>RowType</code>、<code>ModalButtonType</code> 把字段、列、动作、请求的参数约束在类型里，写配置时有补全和报错提示，很多低级错误在编译期就能发现。</li>
+</ul>
+<h3>12.2 主要问题</h3>
 <ol>
-  <li><strong>页面级响应式 store</strong>：为 <code>ReportPage</code> 增加 React Context + 外部 store，节点通过 selector 订阅数据切片、通过 action 修改；替代大部分 <code>parentProps</code> 手动透传，保留 ref 作为与第三方组件（如 ag-grid）的互操作边界；</li>
+  <li><strong>数据流是核心短板，不是边角问题。</strong>跨节点共享状态依赖 <code>parentProps</code>、ref 和回调拼接，新增组件仍要写数据传递代码；<code>StoreContext</code> 没有接入主流程；<code>Report</code> 同时承担取数、分页、轮询、查询表单、表格上下文、ref API 和内容分发，职责偏重。页面配置之所以短，一部分是因为这些复杂度被放进了运行时；运行时本身的清晰度需要配得上这种集中。</li>
+  <li><strong>少数文件偏大，边界还可以更清楚。</strong><code>AgTable/index.tsx</code> 约 500 行、<code>UploadButton/uploads.tsx</code> 约 430 行、<code>RowComponents/index.tsx</code> 与 <code>Report</code> 各约 350 行；它们包含多个可独立拆分的职责（列加工 / 分页 / 编辑 / 选择、上传步骤、动作分发、数据编排）。小项目阶段这不是致命问题，但继续迭代时会成为阅读和修改的成本。</li>
+  <li><strong>类型约束在配置层强、运行时内部弱。</strong>源码里 <code>any</code> 的粗略出现次数约 245 处（包含 <code>Record&lt;string, any&gt;</code> 这类常规写法），有 1 处 <code>@ts-ignore</code>；运行时 <code>type: 'form'</code> 与类型定义 <code>SearchFormPorps</code> 的不一致、<code>quickRquest</code> 拼写等历史遗留也增加了理解成本。类型声明对使用者的帮助大于对内核自身的保护。</li>
+  <li><strong>协议的可序列化与工程化不足。</strong><code>node</code>、函数式 <code>request</code>、<code>ReactNode</code> 行内容让页面协议和前端代码绑在一起，不能直接存后端、交给非开发者或作为 AI 生成的严格 schema；没有 JSON Schema、schema 版本迁移、物料注册 / 版本管理。当前它更准确地说是“嵌入 React 项目的声明式页面运行时 SDK”，还不是完整低代码平台。</li>
+  <li><strong>测试与依赖风险。</strong>没有自动化单元 / 回归测试，目前验证依赖 typecheck、build、Playwright 脚本和人工检查；运行时一旦出 bug 会影响全部页面。依赖 React / Ant Design / ProComponents / ag-grid 的版本升级也需要适配；API 仍标记为 0.1.0 实验阶段。</li>
+</ol>
+<h3>12.3 关于“用最少的代码实现完整功能”</h3>
+<p>把“用尽量少的代码实现完整功能”作为工程目标，我赞同其中的核心：在行为等价的前提下，更少的代码通常意味着更少的接口、更集中的共享路径、更低的重复维护成本。PageRuntime 在页面侧确实做到了这一点，尤其是递归的容器与动作联合类型，让很多页面模式只需要几十到几百行配置。这里要区分两种“少写代码”：一种是把共性真正抽象进运行时，让页面作者只描述差异，修改点更少；另一种是省略边界处理、把复杂度隐藏到隐式约定、<code>any</code>、运行时特例或者别的模块里。前者是抽象能力，后者只是把成本推迟。对本项目来说，页面协议、动作抽象、复用表单和表格内核属于前者；数据流靠手传上下文、类型内部偏松、测试缺失属于后者。把这两类分开看，我会说：<strong>这是一个架构思路清楚、领域抽象能力强、代码密度很高的垂直页面运行时；它还不是一个架构上已经收口的数据驱动平台，最大的欠账正好在“数据怎么在节点间流动”和“协议能否脱离代码存在”这两件事上。</strong>代码短是优点，但短只有在可读、可改、可验证的前提下才是质量；否则只是把复杂度搬了个地方。</p>
+
+<h2 id="s13">十三、已知限制与后续规划</h2>
+<h3>13.1 已知限制</h3>
+<ol>
+  <li><strong>跨节点共享响应式数据层未实现</strong>：当前依赖 <code>parentProps</code>、ref 和回调传递与刷新数据；页面结构加深时重复拼装上下文与转发代码会增加，<code>StoreContext</code> 尚未接入主流程；</li>
+  <li><strong>动作与页面协议未完全可序列化</strong>：<code>node</code> 渲染函数、函数式 <code>request</code>、<code>ReactNode</code> 行内容、<code>beforeOpen</code> 等函数覆盖了部分场景，但不能直接作为 UI 元数据存储或交给非开发者编辑；</li>
+  <li><strong>部分动作组件带有业务假设</strong>：<code>UploadButton</code>、<code>ModalForm</code> 等参数设计和内部流程偏具体业务，扩展新动作时需要同时修改 <code>RowComponents</code> 的联合类型和渲染分支；</li>
+  <li><strong>类型与测试</strong>：多层交叉类型、<code>Omit</code> 与历史遗留字段增加阅读与升级成本；目前只有 typecheck、构建与一次 Playwright 端到端验证，缺少成体系的单元测试与回归用例；0.1.0 为实验版本，API 可能调整，不适合直接用于生产。</li>
+</ol>
+<h3>13.2 后续规划</h3>
+<ol>
+  <li><strong>页面级响应式 store</strong>：为 <code>ReportPage</code> 增加 React Context + 外部 store，节点通过 selector 订阅数据切片、通过 action 修改，替代大部分 <code>parentProps</code> 手动透传，保留 ref 作为与 ag-grid 等第三方组件的互操作边界；</li>
   <li><strong>可序列化动作模型</strong>：把常用交互（<code>set</code>、<code>request</code>、<code>validate</code>、<code>openModal</code>、<code>refresh</code>）抽成 JSON 可表达的动作描述，统一由运行时执行；</li>
-  <li><strong>元数据服务化与可视化编辑</strong>：页面 schema、组件注册表、动作表、数据绑定路径由后端存储和下发；前端保留运行时与组件库；提供一个可视化编辑器用于生成、修改 schema，并做版本与权限管理；</li>
+  <li><strong>元数据服务化与可视化编辑</strong>：页面 schema、组件注册表、动作表、数据绑定路径由后端存储和下发；补充可视化编辑器用于生成、修改 schema，并做版本与权限管理；</li>
   <li><strong>Schema 校验与 AI 生成</strong>：为页面协议补充 JSON Schema，AI 生成或修改页面配置后先做校验再渲染，配合截图或 DOM 断言验收；这要求先完成第 1、2 项的协议收敛；</li>
   <li><strong>测试、文档与包拆分</strong>：补充 Vitest 单元测试（QuickRequest、Report 取数 / 分页 / 轮询、handleColumns）与 Playwright 交互用例；按依赖拆为 <code>@page-runtime/core</code>、<code>@page-runtime/ag-grid</code>、<code>@page-runtime/pro-form</code> 等包。</li>
 </ol>
