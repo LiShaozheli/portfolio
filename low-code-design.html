@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PageRuntime：数据驱动的 React 页面引擎设计与实现 · 李绍哲</title>
-<meta name="description" content="PageRuntime 设计与实现：以数据描述页面、组件和交互为核心思想，介绍页面协议、请求层、组件模型、共享数据管道的现状，以及后端元数据与可视化编辑的目标架构。">
+<meta name="description" content="PageRuntime 设计与实现：以数据描述页面、组件和交互为核心思想，介绍页面协议、请求层、组件模型、共享响应式数据层的现状，以及后端元数据与可视化编辑的目标架构。">
 <meta name="author" content="李绍哲">
 <style>
 :root{--bg:#07110e;--panel:#0b1a16;--panel2:#0f231d;--ink:#eef6f1;--muted:#a9c0b4;--dim:#80998d;--line:rgba(198,255,226,.13);--line2:rgba(198,255,226,.24);--mint:#91f2c6;--amber:#ffc37a;--blue:#8ecbff;--sans:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;--mono:"Cascadia Code",Consolas,"SFMono-Regular",monospace}
@@ -64,7 +64,7 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
 <section class="hero"><div class="wrap">
   <span class="eyebrow">Technical Notes · PageRuntime 0.1.0</span>
   <h1>PageRuntime：<br>数据驱动的 React 页面引擎设计与实现</h1>
-  <p class="sub">从“数据描述页面与交互”这一设计思想出发，说明 PageRuntime 的页面协议、请求层、组件模型、共享数据管道的当前实现，以及面向后端保存 UI 元数据和可视化配置的目标架构。</p>
+  <p class="sub">从“数据描述页面与交互”这一设计思想出发，说明 PageRuntime 的页面协议、请求层、组件模型、共享响应式数据层的当前实现，以及面向后端保存 UI 元数据和可视化配置的目标架构。</p>
   <div class="meta"><span>李绍哲</span><span>2026-12-16</span><span>PageRuntime 0.1.0</span><span>约 15 分钟阅读</span></div>
   <div class="hero-links">
     <a href="https://github.com/LiShaozheli/page-runtime" target="_blank" rel="noopener">GitHub 仓库 ↗</a>
@@ -122,7 +122,7 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
   <li>多层 <code>GridLayout</code> 或嵌套页面里的组件可能需要读取祖先页面上的表单值、表格 API 或数据。</li>
 </ul>
 <p>如果只靠逐层传递 props，这些跨节点依赖会让中间层组件被迫携带与自己无关的参数；如果每个节点都自己维护一份局部状态，又需要大量额外的同步代码，才能让其他节点实时读到同一份数据。当前 0.1.0 为了让每个子节点都能读到其他节点的最新数据，写了不少重复的 props / <code>parentProps</code> / ref / 回调转发代码；也尝试过用状态库统一管理，但节点数量多、改动面大，最后只留下一个未接入主流程的 <code>StoreContext</code>。</p>
-<p>因此，这套引擎的目标数据模型是：<strong>在 UI 树之外维护一根共享的响应式数据管道</strong>。每个节点都可以接入这根管道，读取自己需要的数据，并通过受控的方式修改数据；数据变化后，依赖它的节点自动更新。这里的“管道”在实现上对应一个响应式的 store：</p>
+<p>因此，这套引擎的目标数据模型是：<strong>在 UI 树之外维护一个共享响应式数据层（Shared Reactive Data Layer）</strong>。每个节点都通过统一接口读写该数据层：读取自己需要的数据，并通过受控的方式修改数据；数据变化后，依赖它的节点自动更新。共享响应式数据层在实现上对应一个页面级响应式 store（状态仓库，如 Redux、MobX、Zustand，或基于 Context + useReducer 的自定义 store）：</p>
 <ul>
   <li><strong>读</strong>：节点通过 selector 或数据路径订阅自己用到的数据切片，数据变化时只更新依赖它的节点；</li>
   <li><strong>写</strong>：节点不直接修改共享对象，而是派发 action（或调用 store 提供的更新方法）；写入经过统一的校验、权限与日志机制；</li>
@@ -141,7 +141,7 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
     <tr><td>页面生产</td><td>熟悉代码的开发者编写页面配置</td><td>提供可视化编辑器，非开发者也可以搭建和修改页面；AI 生成也可作为配置生产方式</td></tr>
   </tbody>
 </table>
-<div class="callout"><b>当前实现与目标的关系</b><p>当前开源版本 PageRuntime 0.1.0 实现的是这套思想的前半部分：页面结构、请求、表格与操作动作的数据化，以及对应的 React 渲染运行时。共享响应式数据管道、UI 元数据后端存储、可视化编辑和完整可序列化的动作模型尚未实现；下文会逐项说明当前做到哪一步、差距在哪里。把这套设想写在这里，是为了让后面的组件和协议设计有明确的上下文，而不是把它们当成互不相干的配置项。</p></div>
+<div class="callout"><b>当前实现与目标的关系</b><p>当前开源版本 PageRuntime 0.1.0 实现的是这套思想的前半部分：页面结构、请求、表格与操作动作的数据化，以及对应的 React 渲染运行时。共享响应式数据层、UI 元数据后端存储、可视化编辑和完整可序列化的动作模型尚未实现；下文会逐项说明当前做到哪一步、差距在哪里。把这套设想写在这里，是为了让后面的组件和协议设计有明确的上下文，而不是把它们当成互不相干的配置项。</p></div>
 
 <h2 id="s2">二、当前版本的范围</h2>
 <p>PageRuntime 0.1.0 是从 2021–2025 年间一套内部页面引擎（PageComponent / ReportPage）中抽出的通用内核。它当前覆盖的范围：</p>
@@ -157,7 +157,7 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
     <tr><td>可运行示例</td><td>Vite demo：mock 请求、查询/重置、分页、行选择、异步按钮、嵌套弹窗页面</td></tr>
   </tbody>
 </table>
-<p>尚未实现的部分：共享响应式数据管道（代码里只有一个未接入主流程的 <code>StoreContext</code> 雏形）；UI 元数据与用户数据的后端存储；可视化页面编辑器；动作与页面元数据的完整序列化（当前允许函数式请求、<code>node</code> 渲染函数等运行时扩展点）；完整的自动化测试与发布级稳定性。后文涉及的数据流实现，均指当前 0.1.0 的代码。</p>
+<p>尚未实现的部分：共享响应式数据层（代码里只有一个未接入主流程的 <code>StoreContext</code> 雏形）；UI 元数据与用户数据的后端存储；可视化页面编辑器；动作与页面元数据的完整序列化（当前允许函数式请求、<code>node</code> 渲染函数等运行时扩展点）；完整的自动化测试与发布级稳定性。后文涉及的数据流实现，均指当前 0.1.0 的代码。</p>
 
 <h2 id="s3">三、总体架构</h2>
 <p>围绕上述目标，当前运行时分成页面壳、内容渲染器、请求层和基础组件四部分：</p>
@@ -401,14 +401,14 @@ setDatas(requestListData);</code></pre>
   <li><code>DownloadExcel</code> / <code>DropdownButton</code> / <code>BatchHandling</code>：分别封装导出表单、下拉批量动作、批量处理进度弹窗。</li>
 </ul>
 
-<h3>7.5 数据流现状：为什么还缺一根“水管”</h3>
-<p>第 1.2 节所说的纯展示 / 受控输入组件，在当前代码中已经按受控和非受控方式实现；但第 1.3 节所说的共享响应式数据管道还没有落到主流程里。为了让每个子节点实时读取其他任意节点的数据，当前节点间共享数据依赖三条路径：</p>
+<h3>7.5 数据流现状：共享响应式数据层尚未实现</h3>
+<p>第 1.2 节所说的纯展示 / 受控输入组件，在当前代码中已经按受控和非受控方式实现；但第 1.3 节所说的共享响应式数据层还没有落到主流程里。为了让每个子节点实时读取其他任意节点的数据，当前节点间共享数据依赖三条路径：</p>
 <ol>
   <li><strong>props 逐层传递</strong>：<code>dataSource</code>、<code>formData</code>、<code>gridApi</code> 等经 <code>Report</code> 传给子组件；跨级时通过 <code>parentProps</code> 数组由祖先一层层拼接后继续向下传；</li>
   <li><strong>ref 调用</strong>：<code>Report</code> 暴露 <code>setFormData</code>、<code>fetchData</code>、<code>setCustomerCols</code> 等方法，父页面或 <code>ModalButton</code> 在特定时机调用它们来读取或刷新数据；</li>
   <li><strong>回调函数</strong>：<code>onFinish</code>、<code>request</code> 函数以及 <code>node</code> 渲染函数通过闭包访问当前页面数据并发起更新。</li>
 </ol>
-<p>这组实现能够支撑当前 demo 和多数常规页面，但它意味着节点越多，配置里需要拼装的上下文和回调越多；这也正是项目要想继续演进，必须补上共享数据管道的原因。<code>StoreContext.tsx</code> 中已经写了基于 <code>useReducer</code> + 双 Context（value / dispatch）的 <code>StoreProvider</code>、<code>useStore</code>、<code>useStoreDispatch</code>，但还未接入 <code>ReportPage</code> 和 <code>Report</code>。</p>
+<p>这组实现能够支撑当前 demo 和多数常规页面，但它意味着节点越多，配置里需要拼装的上下文和回调越多；这也正是项目要想继续演进，必须引入共享响应式数据层的原因。<code>StoreContext.tsx</code> 中已经写了基于 <code>useReducer</code> + 双 Context（value / dispatch）的 <code>StoreProvider</code>、<code>useStore</code>、<code>useStoreDispatch</code>，但还未接入 <code>ReportPage</code> 和 <code>Report</code>。</p>
 
 <h2 id="s8">八、类型系统与扩展点</h2>
 <ul>
@@ -453,7 +453,7 @@ setDatas(requestListData);</code></pre>
 <h2 id="s10">十、已知限制与后续规划</h2>
 <h3>10.1 已知限制</h3>
 <ol>
-  <li><strong>跨节点数据管道未实现</strong>：当前依赖 <code>parentProps</code>、ref 和回调在节点间传递和刷新数据。页面结构加深时，重复拼装上下文与转发代码会增加；<code>StoreContext</code> 尚未接入主流程，这是与第 1.3 节目标差距最大的一项；</li>
+  <li><strong>跨节点共享响应式数据层未实现</strong>：当前依赖 <code>parentProps</code>、ref 和回调在节点间传递和刷新数据。页面结构加深时，重复拼装上下文与转发代码会增加；<code>StoreContext</code> 尚未接入主流程，这是与第 1.3 节目标差距最大的一项；</li>
   <li><strong>动作与页面协议未完全可序列化</strong>：<code>node</code> 渲染函数、函数式 <code>request</code>、<code>ReactNode</code> 行内容以及 <code>beforeOpen</code> 等函数覆盖了部分场景，但它们不能直接存入后端作为 UI 元数据；要实现第 1.4 节的目标形态，需要把常用动作抽成 JSON 可表达的描述，函数收敛为受控扩展点；</li>
   <li><strong>部分动作组件带有业务假设</strong>：如 <code>UploadButton</code>、<code>ModalForm</code> 的参数设计和内部流程偏具体业务，扩展新动作时需要同时修改 <code>RowComponents</code> 的联合类型和渲染分支；</li>
   <li><strong>类型维护成本较高</strong>：多层交叉类型、<code>Omit</code> 与历史遗留字段（例如运行时使用 <code>type: 'form'</code>，类型定义以 <code>SearchFormPorps</code> 为准）会增加阅读与升级成本；</li>
@@ -470,7 +470,7 @@ setDatas(requestListData);</code></pre>
 </ol>
 
 <hr>
-<p>总结：PageRuntime 的核心思想是用数据描述页面、组件和交互，让视图由数据派生，并用统一的运行时处理请求、表格、动作与状态。当前 0.1.0 实现了页面协议、请求层、AgTable、动作组件和嵌套页面渲染；共享响应式数据管道、可序列化动作、后端元数据和可视化编辑属于目标架构，尚未落地。这份代码记录的是从前者走向后者的一次中间实践，后续工作会围绕这些差距展开。</p>
+<p>总结：PageRuntime 的核心思想是用数据描述页面、组件和交互，让视图由数据派生，并用统一的运行时处理请求、表格、动作与状态。当前 0.1.0 实现了页面协议、请求层、AgTable、动作组件和嵌套页面渲染；共享响应式数据层、可序列化动作、后端元数据和可视化编辑属于目标架构，尚未落地。这份代码记录的是从前者走向后者的一次中间实践，后续工作会围绕这些差距展开。</p>
 
 <div class="end-links">
   <a href="https://lishaozheli.github.io/page-runtime/" target="_blank" rel="noopener">在线 Demo ↗</a>
