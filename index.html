@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>李绍哲 · Web 前端工程师｜AI 应用与全栈实践</title>
+<meta name="description" content="李绍哲的作品集：LOOM 本地记忆系统、歌单管理系统、低代码页面引擎设计复盘、AggloTreeTable 组件库。Web 前端工程师 · AI 应用与全栈实践。">
+<meta name="author" content="李绍哲">
+<meta property="og:title" content="李绍哲 · Web 前端工程师">
+<meta property="og:description" content="6 年金融前端经验 · AI 应用与全栈实践 · LOOM / 歌单系统 / 页面引擎">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1f19'/%3E%3Ctext x='32' y='41' font-size='30' text-anchor='middle' fill='%239ff5cf' font-family='Arial' font-weight='700'%3ELS%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#07110e; --bg-2:#0a1713; --panel:#0d1e18; --panel-2:#11281f;
+  --ink:#eef6f1; --muted:#9bb3a7; --dim:#6f8a7d;
+  --line:rgba(198,255,226,.13); --line-strong:rgba(198,255,226,.24);
+  --mint:#91f2c6; --mint-2:#55d8a5; --amber:#ffc37a; --blue:#8ecbff;
+  --radius:18px; --maxw:1180px;
+  --sans:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;
+  --mono:"Cascadia Code","JetBrains Mono",Consolas,"SFMono-Regular",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.65;
+  -webkit-font-smoothing:antialiased;overflow-x:hidden;}
+a{color:inherit;text-decoration:none}
+::selection{background:var(--mint);color:#082017}
+.wrap{width:min(var(--maxw),calc(100% - 48px));margin:0 auto}
+.mono{font-family:var(--mono)}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--mint);display:inline-flex;align-items:center;gap:10px;}
+.eyebrow::before{content:"";width:22px;height:1px;background:var(--mint);display:inline-block}
+/* nav */
+.nav{position:sticky;top:0;z-index:50;background:rgba(7,17,14,.78);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);}
+.nav-in{display:flex;align-items:center;justify-content:space-between;height:64px;gap:24px}
+.brand{display:flex;align-items:center;gap:11px;font-weight:700;letter-spacing:.02em}
+.brand-mark{width:32px;height:32px;border-radius:9px;background:linear-gradient(140deg,var(--mint),#3ab58a);color:#062017;display:grid;place-items:center;font-family:var(--mono);font-size:13px;font-weight:800;letter-spacing:-.04em;}
+.nav-links{display:flex;align-items:center;gap:28px;font-size:14px;color:var(--muted)}
+.nav-links a:hover{color:var(--ink)}
+.nav-cta{display:inline-flex;align-items:center;gap:8px;font-size:13px;padding:8px 13px;border:1px solid var(--line-strong);border-radius:999px;color:var(--ink);transition:.2s}
+.nav-cta:hover{border-color:var(--mint);color:var(--mint)}
+/* hero */
+.hero{position:relative;padding:88px 0 68px;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background:
+  radial-gradient(700px 420px at 78% 18%,rgba(85,216,165,.16),transparent 60%),
+  radial-gradient(500px 380px at 12% 78%,rgba(142,203,255,.09),transparent 65%);pointer-events:none}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(204,255,230,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(204,255,230,.045) 1px,transparent 1px);
+  background-size:56px 56px;mask-image:linear-gradient(to bottom,rgba(0,0,0,.85),transparent 86%)}
+.hero-in{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,.75fr);gap:56px;align-items:center}
+h1.hero-title{font-size:clamp(42px,5.4vw,72px);line-height:1.07;letter-spacing:-.035em;margin:18px 0 22px;font-weight:750}
+h1 .accent{color:var(--mint)}
+.hero-lead{font-size:clamp(16px,1.55vw,19px);color:#bfd2c8;max-width:660px;margin:0 0 30px;line-height:1.8}
+.hero-lead strong{color:var(--ink);font-weight:600}
+.hero-actions{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:26px}
+.btn{display:inline-flex;align-items:center;gap:9px;padding:11px 19px;border-radius:11px;font-size:14px;font-weight:650;border:1px solid transparent;transition:.2s;cursor:pointer}
+.btn-primary{background:var(--mint);color:#062017}
+.btn-primary:hover{background:#aff8d5;transform:translateY(-1px)}
+.btn-ghost{border-color:var(--line-strong);color:var(--ink);background:rgba(255,255,255,.02)}
+.btn-ghost:hover{border-color:var(--mint);color:var(--mint)}
+.hero-meta{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12.5px;color:var(--dim)}
+.hero-meta a{color:var(--muted);border-bottom:1px dashed var(--line-strong)}
+.hero-meta a:hover{color:var(--mint)}
+/* hero console */
+.console{background:linear-gradient(160deg,rgba(18,42,32,.95),rgba(10,24,19,.98));border:1px solid var(--line-strong);border-radius:20px;padding:20px;box-shadow:0 24px 80px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.05);position:relative}
+.console-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:17px}
+.dots{display:flex;gap:6px}.dots i{width:9px;height:9px;border-radius:50%;background:#2a463a;display:block}.dots i:first-child{background:#ff8f6b}.dots i:nth-child(2){background:var(--amber)}.dots i:nth-child(3){background:var(--mint)}
+.console-label{font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.08em}
+.console h3{font-size:15px;margin:0 0 12px;font-weight:650;letter-spacing:.01em}
+.status-list{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:8px}
+.status-list li{display:flex;align-items:center;gap:10px;font-size:12.8px;color:#c5d8cd}
+.status-list .ok{color:var(--mint);font-family:var(--mono);font-size:11px;width:38px;flex:none}
+.status-list .val{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--dim)}
+.console-code{font-family:var(--mono);font-size:11.5px;line-height:1.65;background:rgba(0,0,0,.26);border:1px solid var(--line);border-radius:11px;padding:12px 13px;color:#b5d2c2;overflow:auto;white-space:pre}
+.console-code .k{color:var(--mint)} .console-code .s{color:var(--amber)} .console-code .c{color:var(--dim)}
+/* stats */
+.stats{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:rgba(11,27,21,.55)}
+.stats-in{display:grid;grid-template-columns:repeat(4,1fr);}
+.stat{padding:26px 22px;border-left:1px solid var(--line)}
+.stat:first-child{border-left:none;padding-left:0}
+.stat .num{font-size:clamp(26px,3vw,36px);font-weight:750;letter-spacing:-.03em;color:var(--ink);line-height:1.1;font-variant-numeric:tabular-nums}
+.stat .num span{font-size:.55em;font-weight:600;color:var(--mint);margin-left:4px;letter-spacing:0}
+.stat .lbl{font-size:12.5px;color:var(--muted);margin-top:8px}
+.stat .src{font-family:var(--mono);font-size:10px;color:var(--dim);margin-top:3px;letter-spacing:.02em}
+/* sections */
+section{padding:92px 0 0}
+.sec-head{display:flex;justify-content:space-between;align-items:flex-end;gap:28px;margin-bottom:38px}
+.sec-head h2{font-size:clamp(28px,3.4vw,42px);line-height:1.15;letter-spacing:-.03em;margin:12px 0 0;font-weight:720}
+.sec-head p{color:var(--muted);font-size:14px;max-width:420px;margin:0 0 4px;text-align:right}
+/* cards */
+.work-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:18px}
+.card{background:linear-gradient(165deg,var(--panel-2),var(--panel));border:1px solid var(--line);border-radius:var(--radius);padding:28px;position:relative;overflow:hidden;transition:border-color .25s,transform .25s}
+.card:hover{border-color:var(--line-strong)}
+.card-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:17px}
+.tag{font-family:var(--mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--mint);border:1px solid rgba(145,242,198,.28);background:rgba(145,242,198,.06);padding:4px 8px;border-radius:6px}
+.card-year{font-family:var(--mono);font-size:11px;color:var(--dim)}
+.card h3{font-size:clamp(21px,2.1vw,27px);line-height:1.25;letter-spacing:-.02em;margin:0 0 10px;font-weight:700}
+.card h3 small{font-family:var(--mono);font-size:11.5px;letter-spacing:0;color:var(--dim);font-weight:400;margin-left:9px;white-space:nowrap}
+.card p{color:#b7ccc0;font-size:14px;margin:0 0 16px;line-height:1.78}
+.card p strong{color:var(--ink);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px}
+.chip{font-family:var(--mono);font-size:10.5px;color:#aac2b6;border:1px solid var(--line);padding:3px 7px;border-radius:5px;background:rgba(255,255,255,.02)}
+.card-links{display:flex;flex-wrap:wrap;gap:16px;font-size:12.5px;font-weight:600}
+.card-links a{display:inline-flex;align-items:center;gap:5px;color:var(--mint);border-bottom:1px solid transparent}
+.card-links a:hover{border-bottom-color:var(--mint)}
+.card-links a.alt{color:var(--muted)}
+.card-links a.alt:hover{color:var(--ink)}
+.card-loom{grid-column:span 7}
+.card-gedan{grid-column:span 5}
+.card-lowcode{grid-column:span 7}
+.card-agglo{grid-column:span 5}
+/* loom diagram */
+.flow{display:flex;flex-direction:column;gap:7px;margin:18px 0 18px}
+.flow-row{display:grid;grid-template-columns:38px 94px 1fr;gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:rgba(0,0,0,.16)}
+.flow-no{font-family:var(--mono);font-size:11px;color:var(--mint)}
+.flow-name{font-size:12.5px;font-weight:650;color:var(--ink)}
+.flow-desc{font-size:11.5px;color:var(--muted);line-height:1.5}
+.flow-arrow{text-align:center;color:var(--dim);font-family:var(--mono);font-size:11px;line-height:1;margin:-3px 0}
+/* gedan visual */
+.shot-frame{border:1px solid var(--line-strong);border-radius:12px;overflow:hidden;background:#111;margin:16px 0 16px;position:relative}
+.shot-frame img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;object-position:top center}
+.shot-cap{position:absolute;left:10px;bottom:10px;font-family:var(--mono);font-size:10px;color:#d7e9df;background:rgba(5,17,13,.8);border:1px solid var(--line);padding:4px 7px;border-radius:6px;backdrop-filter:blur(6px)}
+/* low-code diagram */
+.pipe{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0 16px}
+.pipe-box{border:1px solid var(--line);border-radius:11px;padding:13px 14px;background:rgba(0,0,0,.16)}
+.pipe-box .ph{font-family:var(--mono);font-size:10.5px;color:var(--mint);letter-spacing:.08em;margin-bottom:7px}
+.pipe-box ul{margin:0;padding-left:15px;color:#b7ccc0;font-size:12.3px;line-height:1.75}
+.pipe-box li::marker{color:var(--mint)}
+.pullquote{border-left:2px solid var(--mint);padding:3px 0 3px 16px;margin:18px 0;color:#d4e4da;font-size:15px;line-height:1.75}
+.pullquote span{display:block;font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-top:7px;letter-spacing:.04em}
+/* experience */
+.exp-layout{display:grid;grid-template-columns:1fr 1fr;gap:46px;align-items:start}
+.timeline{position:relative;padding-left:24px}
+.timeline::before{content:"";position:absolute;left:4px;top:7px;bottom:7px;width:1px;background:linear-gradient(var(--mint),rgba(145,242,198,.12))}
+.tl-item{position:relative;padding:0 0 28px}
+.tl-item:last-child{padding-bottom:0}
+.tl-item::before{content:"";position:absolute;left:-24px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--bg);border:1.5px solid var(--mint);box-shadow:0 0 0 3px rgba(145,242,198,.08)}
+.tl-date{font-family:var(--mono);font-size:11px;color:var(--mint);letter-spacing:.03em;margin-bottom:5px}
+.tl-item h3{font-size:17px;margin:0 0 5px;font-weight:650;letter-spacing:-.01em}
+.tl-item p{font-size:13.3px;color:var(--muted);margin:0;line-height:1.75}
+.skill-block{border:1px solid var(--line);border-radius:16px;padding:23px 24px;background:rgba(13,30,24,.6)}
+.skill-block h3{font-size:14px;margin:0 0 14px;font-weight:650;display:flex;align-items:center;gap:8px}
+.skill-row{display:grid;grid-template-columns:74px 1fr;gap:13px;padding:10px 0;border-top:1px solid var(--line);font-size:12.8px;line-height:1.7;color:#b7ccc0}
+.skill-row:first-of-type{border-top:none;padding-top:0}
+.skill-row b{color:var(--ink);font-weight:600;font-size:12.3px}
+/* notes */
+.notes{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.note{border-top:1px solid var(--line-strong);padding:18px 4px 0}
+.note .no{font-family:var(--mono);font-size:11px;color:var(--amber);margin-bottom:15px}
+.note h3{font-size:17px;margin:0 0 9px;letter-spacing:-.01em;font-weight:650}
+.note p{font-size:13px;color:var(--muted);margin:0;line-height:1.8}
+.article-link{margin-top:28px;display:flex;align-items:center;justify-content:space-between;gap:20px;border:1px solid var(--line-strong);border-radius:14px;padding:19px 22px;background:linear-gradient(110deg,rgba(145,242,198,.08),rgba(255,195,122,.04));transition:.2s}
+.article-link:hover{border-color:var(--mint);transform:translateY(-1px)}
+.article-link .t{font-size:15px;font-weight:650}.article-link .s{font-size:12.5px;color:var(--muted);margin-top:3px}
+.article-link .go{font-family:var(--mono);font-size:12px;color:var(--mint);white-space:nowrap}
+/* more work */
+.more{margin-top:18px;border:1px solid var(--line);border-radius:14px;padding:18px 22px;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:13px}
+.more strong{color:var(--ink);font-weight:600}.more a{color:var(--mint);font-weight:600;border-bottom:1px solid transparent}.more a:hover{border-bottom-color:var(--mint)}
+/* contact */
+.contact{padding:100px 0 0}
+.contact-card{border:1px solid var(--line-strong);border-radius:24px;padding:clamp(28px,4.5vw,56px);background:
+  radial-gradient(600px 300px at 90% 10%,rgba(145,242,198,.15),transparent 65%),linear-gradient(150deg,var(--panel-2),var(--panel));display:grid;grid-template-columns:1.15fr .85fr;gap:36px;align-items:end}
+.contact-card h2{font-size:clamp(28px,3.6vw,44px);line-height:1.2;letter-spacing:-.03em;margin:12px 0 14px;font-weight:720}
+.contact-card p{color:var(--muted);font-size:14px;margin:0;max-width:460px}
+.contact-links{display:grid;gap:10px}
+.contact-links a{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:11px;padding:12px 15px;font-size:13px;color:#c5d8cd;transition:.2s;background:rgba(0,0,0,.13)}
+.contact-links a:hover{border-color:var(--mint);color:var(--mint)}
+.contact-links a span{font-family:var(--mono);font-size:10.5px;color:var(--dim)}
+footer{padding:34px 0 38px;color:var(--dim);font-size:11.5px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-family:var(--mono)}
+footer a{color:var(--muted)} footer a:hover{color:var(--mint)}
+/* reveal */
+.reveal{opacity:0;transform:translateY(16px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
+@media (max-width:980px){
+  .hero-in{grid-template-columns:1fr;gap:34px}
+  .console{max-width:560px}
+  .card-loom,.card-gedan,.card-lowcode,.card-agglo{grid-column:span 12}
+  .exp-layout{grid-template-columns:1fr;gap:28px}
+  .contact-card{grid-template-columns:1fr;align-items:start}
+  .sec-head{align-items:flex-start;flex-direction:column;gap:12px}
+  .sec-head p{text-align:left}
+}
+@media (max-width:720px){
+  .wrap{width:calc(100% - 32px)}
+  .nav-links{display:none}
+  .hero{padding:56px 0 46px}
+  .stats-in{grid-template-columns:1fr 1fr}
+  .stat{padding:20px 16px;border-left:none;border-top:1px solid var(--line)}
+  .stat:nth-child(-n+2){border-top:none}
+  .stat:nth-child(even){border-left:1px solid var(--line)}
+  .stat:first-child{padding-left:0}
+  section{padding:64px 0 0}
+  .card{padding:21px}
+  .notes{grid-template-columns:1fr;gap:26px}
+  .pipe{grid-template-columns:1fr}
+  .flow-row{grid-template-columns:30px 82px 1fr;gap:9px}
+  .more{align-items:flex-start;flex-direction:column}
+  footer{flex-direction:column;gap:7px}
+}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="#top" aria-label="李绍哲作品集首页">
+      <span class="brand-mark">LS</span><span>李绍哲 <span style="color:var(--dim);font-weight:400;font-size:12px;margin-left:4px" class="mono">/ LISHAOZHE</span></span>
+    </a>
+    <nav class="nav-links" aria-label="主导航">
+      <a href="#work">作品</a>
+      <a href="#experience">经历</a>
+      <a href="#notes">设计笔记</a>
+      <a href="#contact">联系</a>
+    </nav>
+    <a class="nav-cta" href="https://github.com/LiShaozheli" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero" style="padding-top:88px">
+    <div class="wrap hero-in">
+      <div>
+        <span class="eyebrow">Web Frontend Engineer · AI Applications / Full-stack</span>
+        <h1 class="hero-title">把复杂业务，<br>做成<span class="accent">可靠</span>的产品。</h1>
+        <p class="hero-lead">你好，我是李绍哲，一名有 <strong>6 年企业级前端经验</strong>的工程师。长期服务金融机构场外衍生品交易系统，习惯独立负责复杂模块；也独立设计过一套数据驱动的页面引擎。离职后用 AI 编程工具把一款全栈产品<strong>从 0 做到上线</strong>，并把一个本地记忆系统开源、发布到了 npm。</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#work">查看代表作品 <span aria-hidden="true">↓</span></a>
+          <a class="btn btn-ghost" href="assets/resume.pdf" target="_blank" rel="noopener">下载简历 PDF <span aria-hidden="true">↗</span></a>
+          <a class="btn btn-ghost" href="low-code-design.html">阅读设计复盘 <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="hero-meta">
+          <span>开放 Web 前端 / AI 应用 / 全栈机会</span>
+          <a href="mailto:1154736596@qq.com">1154736596@qq.com</a>
+          <a href="https://github.com/LiShaozheli" target="_blank" rel="noopener">github.com/LiShaozheli</a>
+        </div>
+      </div>
+      <aside class="console" aria-label="作品状态摘要">
+        <div class="console-top"><div class="dots"><i></i><i></i><i></i></div><span class="console-label">SELECTED_BUILDS / 2026</span></div>
+        <h3>最近在做的三件事</h3>
+        <ul class="status-list">
+          <li><span class="ok">[OK]</span><span>LOOM 本地记忆系统</span><span class="val">npm · CI</span></li>
+          <li><span class="ok">[OK]</span><span>歌单管理系统</span><span class="val">live</span></li>
+          <li><span class="ok">[OK]</span><span>AggloTreeTable 组件</span><span class="val">npm 1.0.4</span></li>
+        </ul>
+        <div class="console-code"><span class="c">// 页面是一份数据，运行时解释它</span>
+<span class="k">const</span> page = {
+  <span class="k">content</span>: [
+    { <span class="k">type</span>: <span class="s">'searchForm'</span>, fields },
+    { <span class="k">type</span>: <span class="s">'table'</span>, columns, request },
+    { <span class="k">type</span>: <span class="s">'rowComponents'</span>, left: [...] }
+  ],
+  <span class="k">request</span>, <span class="k">pollingrequest</span>
+}
+<span class="c">// 数据变化 → 视图自动更新</span></div>
+      </aside>
+    </div>
+  </section>
+
+  <div class="stats" aria-label="关键数字">
+    <div class="wrap stats-in">
+      <div class="stat"><div class="num">6<span>年</span></div><div class="lbl">企业级前端经验</div><div class="src">2020.09 — 2026.04 · 同余科技</div></div>
+      <div class="stat"><div class="num">1,588</div><div class="lbl">BCT 非合并提交（核心平台）</div><div class="src">git log --author lishaozhe · 2020–2026</div></div>
+      <div class="stat"><div class="num">453</div><div class="lbl">LOOM 自动化测试</div><div class="src">node --test · 453 / 453 passing</div></div>
+      <div class="stat"><div class="num">1,240</div><div class="lbl">歌单系统提交 · 从 0 到上线</div><div class="src">2026.02 — 2026.08 · AI 协作交付</div></div>
+    </div>
+  </div>
+
+  <section id="work">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div><span class="eyebrow">Selected Work</span><h2>作品，不只是页面。</h2></div>
+        <p>四个方向：本地优先的 AI 工具、完整全栈产品、数据驱动的页面运行时、以及沉淀多年的基础组件。</p>
+      </div>
+      <div class="work-grid">
+
+        <article class="card card-loom reveal">
+          <div class="card-top"><span class="tag">AI Tooling · Open Source</span><span class="card-year">2026.10 — NOW</span></div>
+          <h3>LOOM <small>本地记忆系统</small></h3>
+          <p>面向 DeepSeek Harness 的记忆层：<strong>原文一条不丢，视图按需压缩，删除可验证</strong>。我独立完成架构、实现、测试、CI 与 npm 发布，全程与 AI 编程助手协作。核心取舍是把“怎么存”和“怎么读”拆成两层，让压缩永远不会损伤原文。</p>
+          <div class="flow" aria-label="LOOM 架构">
+            <div class="flow-row"><span class="flow-no">L0</span><span class="flow-name">原文层</span><span class="flow-desc">每条消息追加写入 JSONL，按天分片；SHA-256 哈希链；可整段销毁并验证</span></div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-row"><span class="flow-no">L1</span><span class="flow-name">视图层</span><span class="flow-desc">可检索、可压缩、可遗忘的断言 / 文档 / 关系边；闸门校验后才允许进入</span></div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-row"><span class="flow-no">OUT</span><span class="flow-name">注入层</span><span class="flow-desc">按字节预算每轮注入热记忆；到期提醒、年龄回顾、情绪联想按需出现</span></div>
+          </div>
+          <div class="chips"><span class="chip">Node.js</span><span class="chip">DSH Plugin</span><span class="chip">npm 1.0.0-rc.1</span><span class="chip">453 tests</span><span class="chip">GitHub Actions CI</span></div>
+          <div class="card-links"><a href="https://github.com/LiShaozheli/loom" target="_blank" rel="noopener">查看源码 ↗</a><a href="https://www.npmjs.com/package/loom-memory-dsh" target="_blank" rel="noopener">npm ↗</a><a class="alt" href="https://github.com/LiShaozheli/loom/actions" target="_blank" rel="noopener">CI 状态 ↗</a></div>
+        </article>
+
+        <article class="card card-gedan reveal">
+          <div class="card-top"><span class="tag">Full-stack · Live Product</span><span class="card-year">2026.02 — 2026.08</span></div>
+          <h3>歌单管理系统 <small>laitingge.com</small></h3>
+          <div class="shot-frame">
+            <img src="assets/gedan-home.png" alt="歌单管理系统首页截图" loading="lazy">
+            <span class="shot-cap">laitingge.com · 线上首页</span>
+          </div>
+          <p>离职后全程使用 AI 编程工具独立完成的全栈产品，已在线上运行。从问题定义、技术选型、前后端实现到测试与上线都由我完成；<strong>歌单智能分组、Canvas 导出编辑器、多页高清 PNG、Excel / 文本 / OCR 批量导入</strong>都已经跑通。</p>
+          <div class="chips"><span class="chip">NestJS 11</span><span class="chip">React 18</span><span class="chip">TypeScript</span><span class="chip">MySQL 8</span><span class="chip">Redis</span><span class="chip">WebSocket</span><span class="chip">Playwright E2E</span><span class="chip">GitHub Actions</span></div>
+          <div class="card-links"><a href="https://www.laitingge.com" target="_blank" rel="noopener">打开线上产品 ↗</a><a class="alt" href="#gedan-notes">看设计与 AI 协作说明 ↓</a></div>
+        </article>
+
+        <article class="card card-lowcode reveal">
+          <div class="card-top"><span class="tag">Architecture · Design Case</span><span class="card-year">2021 — 2025</span></div>
+          <h3>PageComponent / ReportPage <small>JSON 驱动的页面引擎</small></h3>
+          <p>在金融客户定制项目里，大量 CRUD 页面结构相似、交互与请求逻辑重复。我独立设计并实现了一套页面协议：<strong>页面、弹窗、栅格与折叠面板共用一套递归 schema</strong>，把数据请求、表格、表单、上传、下载、批量处理都做成可配置、可校验的运行时。</p>
+          <div class="pipe">
+            <div class="pipe-box"><div class="ph">ONE SCHEMA, EVERYWHERE</div><ul><li>整页 / Tabs：<span class="mono">PageType | PageType[]</span></li><li>弹窗 / 抽屉：<span class="mono">ModalButton.page</span></li><li>栅格：<span class="mono">GridLayout.colGroup[]</span></li><li>逃生口：<span class="mono">node: ReactNode | fn(data)</span></li></ul></div>
+            <div class="pipe-box"><div class="ph">DATA AS A FIRST-CLASS CITIZEN</div><ul><li>页面级 <span class="mono">request</span> 自动接搜索与分页</li><li><span class="mono">requestList</span> 并行取数、<span class="mono">pollingrequest</span> 轮询</li><li><span class="mono">quickRquest</span> 配置 / 函数双通道</li><li>类型守卫 + <span class="mono">Omit</span> 控制接管边界</li></ul></div>
+          </div>
+          <div class="pullquote">“页面、组件、页面状态的变化，其实都是数据在变化。UI 能产生什么变化，提前写进组件里用数据来操作 UI。”<span>— 我在复盘这套引擎时的原话</span></div>
+          <div class="chips"><span class="chip">React</span><span class="chip">TypeScript</span><span class="chip">UmiJS</span><span class="chip">Ant Design</span><span class="chip">ag-grid</span><span class="chip">qiankun</span></div>
+          <div class="card-links"><a href="low-code-design.html">阅读完整设计复盘：数据描述一切 ↗</a></div>
+        </article>
+
+        <article class="card card-agglo reveal">
+          <div class="card-top"><span class="tag">Component Library · npm</span><span class="card-year">2021 · 2025 REBUILD</span></div>
+          <h3>AggloTreeTable <small>npm 1.0.4</small></h3>
+          <p>面向金融数据展示的 React 树形聚合表格。2021 年做了第一版，2025 年重建了 <span class="mono">VirtualTable</span> 内核和列管理。</p>
+          <div class="flow">
+            <div class="flow-row"><span class="flow-no">01</span><span class="flow-name">大数据量</span><span class="flow-desc">虚拟滚动、粘性表头、多级树形分组、全部展开 / 收起</span></div>
+            <div class="flow-row"><span class="flow-no">02</span><span class="flow-name">金融精度</span><span class="flow-desc">BigNumber.js 求和高精度聚合，避免浮点误差</span></div>
+            <div class="flow-row"><span class="flow-no">03</span><span class="flow-name">可定制</span><span class="flow-desc">动态列显示 / 隐藏、拖拽排序、列管理、多主题与自定义主题</span></div>
+          </div>
+          <div class="chips"><span class="chip">React</span><span class="chip">TypeScript</span><span class="chip">Vite</span><span class="chip">Dumi</span><span class="chip">BigNumber.js</span><span class="chip">Immer</span><span class="chip">DnD Kit</span></div>
+          <div class="card-links"><a href="https://github.com/LiShaozheli/agglo-tree-table" target="_blank" rel="noopener">GitHub ↗</a><a href="https://www.npmjs.com/package/agglo-tree-table" target="_blank" rel="noopener">npm ↗</a></div>
+        </article>
+
+      </div>
+
+      <div class="more reveal">
+        <div><strong>更多：</strong> <span style="margin-left:6px">dsh-convo-paper — 把 DSH 对话整理成论文，参考文献逐条经 Crossref / OpenAlex / arXiv 核验后才进入正文。</span></div>
+        <a href="https://github.com/LiShaozheli/dsh-convo-paper" target="_blank" rel="noopener">查看仓库 ↗</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="gedan-notes">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div><span class="eyebrow">Case Notes · Gedan</span><h2>用 AI 把产品从 0 做到上线。</h2></div>
+        <p>不是“让 AI 帮我写一段代码”，而是把 AI 编程放进需求、实现、测试、CI 与上线的完整交付链路。</p>
+      </div>
+      <div class="notes">
+        <div class="note reveal"><div class="no">01 / WHY AI</div><h3>人工负责判断，AI 负责吞吐</h3><p>我负责需求拆分、架构选型、数据模型、边界条件与验收；AI 承担大量实现与重构草稿。每次合并前用单元测试、Playwright E2E、Biome 与 CI 兜底，修复不了的问题回到设计层重来。</p></div>
+        <div class="note reveal"><div class="no">02 / HARD PARTS</div><h3>难的是状态与渲染，不是 CRUD</h3><p>歌单的分组排版与 Canvas 导出编辑器最容易出现状态漂移：主题、分页、选中元素、拖拽、移动端适配互相影响。把它们拆成独立的状态域，再用导出结果和 E2E 截图做验收。</p></div>
+        <div class="note reveal"><div class="no">03 / WHAT SHIPPED</div><h3>线上可访问，而不是演示壳</h3><p>JWT / 邮箱验证码、关注与私信 WebSocket、评论缓存走 Redis、限流与 Helmet、GitHub Actions CI、PM2 / Nginx / 腾讯云 EdgeOne 部署。产品在 laitingge 上直接打开就能用。</p></div>
+      </div>
+      <div class="article-link reveal" style="margin-top:24px">
+        <div><div class="t">看一眼线上页面</div><div class="s">去 laitingge.com 浏览公开歌单，或直接注册创建自己的歌单</div></div>
+        <a class="go" href="https://www.laitingge.com" target="_blank" rel="noopener">打开 laitingge.com ↗</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="experience">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div><span class="eyebrow">Experience &amp; Stack</span><h2>在复杂系统里，把事做成。</h2></div>
+        <p>金融行业对正确性、权限、审计和性能的要求很高，这些项目塑造了我做事的方式。</p>
+      </div>
+      <div class="exp-layout">
+        <div class="timeline reveal">
+          <div class="tl-item">
+            <div class="tl-date">2020.09 — 2026.04</div>
+            <h3>上海同余科技 · Web 前端工程师</h3>
+            <p>核心参与 BCT 场外衍生品交易管理平台，长期负责交易簿记 / 多腿期权、客户与资金、保证金、日终结算、估值与收益凭证报告、附件、权限与国际化等模块。独立设计 JSON 驱动页面引擎 PageComponent / ReportPage，在多客户定制与 SDK 项目中落地；主要开发并维护 AggloTreeTable；带过新人，习惯在多人协作中独立负责模块。</p>
+          </div>
+          <div class="tl-item">
+            <div class="tl-date">2021 — 2025</div>
+            <h3>客户定制项目群</h3>
+            <p>收益互换 yhdr、网厅 / 终端门户 idp-main-site、申万宏源定制版、交易终端 exchange-terminal、终端数据中心、React Native + Expo 终端 App 等。业务覆盖询价报价、合约导入导出、风险与持仓、批量结算、估值报表与移动端账户功能。</p>
+          </div>
+          <div class="tl-item">
+            <div class="tl-date">2026 — NOW</div>
+            <h3>AI 应用与全栈实践</h3>
+            <p>离职后用 AI 编程工具独立完成歌单管理系统并上线；开发、测试并开源 LOOM 本地记忆系统（npm loom-memory-dsh@1.0.0-rc.1）；持续探索“数据驱动页面运行时”与 AI 生成页面的结合。</p>
+          </div>
+        </div>
+        <aside class="skill-block reveal">
+          <h3>能直接上手的</h3>
+          <div class="skill-row"><b>前端</b><span>React 18 / Hooks / Context / useReducer · TypeScript · UmiJS · DVA · Ant Design / Pro Components · ag-Grid · ECharts / echarts-gl · qiankun · 微前端 / monorepo</span></div>
+          <div class="skill-row"><b>移动端</b><span>React Native + Expo · TypeScript · 复杂表单 / 合约管理 / 账户流程</span></div>
+          <div class="skill-row"><b>全栈</b><span>Node.js · NestJS 11 · TypeORM · MySQL 8 · Redis（ioredis）· JWT / Passport · Socket.IO · REST · Tailwind CSS · Zustand</span></div>
+          <div class="skill-row"><b>工程</b><span>Git · Webpack / Umi / Vite · ESLint / Prettier / Biome / Husky · Dumi · Playwright E2E · 单元测试 · GitHub Actions CI/CD · PM2 / Nginx / 腾讯云 EdgeOne</span></div>
+          <div class="skill-row"><b>AI 工程</b><span>AI 编程工具 / Agent 协作交付 · 架构与评审 · 测试与 CI 兜底 · DSH 插件开发 · npm 包发布 · 把 AI 生成放进可校验的工程流程</span></div>
+          <div class="skill-row"><b>教育</b><span>太原工业学院 · 物联网工程 · 本科 · 2015.09 — 2019.06</span></div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <section id="notes">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div><span class="eyebrow">Design Notes</span><h2>我一直在想的事。</h2></div>
+        <p>做低代码页面引擎那几年沉淀下来的设计观，放到 AI 时代还在继续推演。</p>
+      </div>
+      <div class="notes">
+        <div class="note reveal"><div class="no">01 / DATA DESCRIBES EVERYTHING</div><h3>页面是数据，交互也是数据</h3><p>组件只做两件事：把数据变成视图，把用户输入变成数据变化。页面结构、状态、动作都能被描述、校验、序列化；视图从数据里长出来，而不是到处写函数去直接改 UI。</p></div>
+        <div class="note reveal"><div class="no">02 / SEMANTIC COMPONENTS</div><h3>把业务动作做成组件</h3><p>按钮不只是按钮：上传、导出、弹窗表单、批量处理、效果按钮都自带自己的请求生命周期、禁用 / 加载态和回调。页面作者面对的是业务动作，不是 DOM 控件。</p></div>
+        <div class="note reveal"><div class="no">03 / LEAVE AN ESCAPE HATCH</div><h3>配置做默认，函数留例外</h3><p>配置化适合覆盖 80% 的重复页面；剩下 20% 的定制通过 node、函数式 request、ReactNode 行动态保留。边界清楚，平台才不会变成“用 JSON 写 React”。</p></div>
+      </div>
+      <div class="article-link reveal" style="margin-top:26px">
+        <div><div class="t">设计复盘：数据描述一切</div><div class="s">这套页面引擎的取舍、代价，以及到 AI 时代我会怎么重做它 · 约 10 分钟阅读</div></div>
+        <a class="go" href="low-code-design.html">阅读全文 ↗</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="contact" id="contact">
+    <div class="wrap">
+      <div class="contact-card reveal">
+        <div>
+          <span class="eyebrow">Get in touch</span>
+          <h2>正在找 Web 前端 / AI 应用 / 全栈方向的机会。</h2>
+          <p>如果你在找能把复杂业务落地、也能把 AI 工具变成真实交付的人，我们可以聊聊。简历 PDF、GitHub 与线上产品都在右边。</p>
+        </div>
+        <div class="contact-links">
+          <a href="mailto:1154736596@qq.com"><span style="font-size:13px;color:inherit;font-weight:600">1154736596@qq.com</span><span>EMAIL ↗</span></a>
+          <a href="https://github.com/LiShaozheli" target="_blank" rel="noopener"><span style="font-size:13px;color:inherit;font-weight:600">github.com/LiShaozheli</span><span>GITHUB ↗</span></a>
+          <a href="assets/resume.pdf" target="_blank" rel="noopener"><span style="font-size:13px;color:inherit;font-weight:600">下载简历 PDF</span><span>RESUME ↗</span></a>
+          <a href="https://www.laitingge.com" target="_blank" rel="noopener"><span style="font-size:13px;color:inherit;font-weight:600">laitingge.com · 歌单系统</span><span>LIVE ↗</span></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap"><footer>
+    <span>© 2026 李绍哲 · Li Shaozhe</span>
+    <span>Built as static HTML · <a href="https://github.com/LiShaozheli" target="_blank" rel="noopener">GitHub</a></span>
+  </footer></div>
+</main>
+
+<script>
+(function(){
+  var els = document.querySelectorAll('.reveal');
+  if (!('IntersectionObserver' in window)) { els.forEach(function(e){e.classList.add('in')}); return; }
+  var io = new IntersectionObserver(function(entries){
+    entries.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); } });
+  }, {rootMargin:'0px 0px -8% 0px', threshold:0.08});
+  els.forEach(function(e){ io.observe(e); });
+})();
+</script>
+</body>
+</html>

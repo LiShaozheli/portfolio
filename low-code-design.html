@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数据描述一切：我做过的页面引擎，和到 AI 时代想重做的事 · 李绍哲</title>
+<meta name="description" content="一份关于 JSON 驱动页面引擎 PageComponent / ReportPage 的设计复盘：数据描述一切、递归 schema、业务动作、请求一等公民、类型护栏、逃生口、代价与 AI 时代的重做思路。">
+<meta name="author" content="李绍哲">
+<style>
+:root{--bg:#07110e;--panel:#0d1e18;--ink:#eef6f1;--muted:#a9c0b4;--dim:#779083;--line:rgba(198,255,226,.13);--line2:rgba(198,255,226,.24);--mint:#91f2c6;--amber:#ffc37a;--sans:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;--mono:"Cascadia Code",Consolas,"SFMono-Regular",monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.9;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:var(--mint);text-decoration:none}a:hover{text-decoration:underline}
+::selection{background:var(--mint);color:#062017}
+.wrap{width:min(780px,calc(100% - 40px));margin:0 auto}
+.top{position:sticky;top:0;z-index:10;background:rgba(7,17,14,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.top .in{width:min(1180px,calc(100% - 40px));margin:0 auto;height:58px;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:#b3c9bd}
+.top a{color:#b3c9bd}.top a:hover{color:var(--mint);text-decoration:none}.top .brand{color:#eef6f1;font-weight:650}
+.hero{padding:66px 0 42px;border-bottom:1px solid var(--line);background:radial-gradient(600px 300px at 85% 0%,rgba(145,242,198,.11),transparent 65%)}
+.eyebrow{font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;color:var(--mint);text-transform:uppercase}
+h1{font-size:clamp(32px,4.6vw,48px);line-height:1.22;letter-spacing:-.03em;margin:16px 0 18px;font-weight:730}
+.sub{font-size:16.5px;color:#bdd3c7;margin:0 0 22px;line-height:1.8}
+.meta{display:flex;flex-wrap:wrap;gap:8px 20px;font-family:var(--mono);font-size:11px;color:#9bb3a7}
+article{padding:42px 0 10px}
+article p{font-size:15.5px;color:#c9dacf;margin:0 0 1.15em}
+article h2{font-size:clamp(22px,2.6vw,28px);line-height:1.35;letter-spacing:-.02em;margin:2.4em 0 .8em;font-weight:700;color:var(--ink)}
+article h3{font-size:17px;margin:1.8em 0 .55em;font-weight:650;color:#e2f1e8}
+article strong{color:#f2faf5;font-weight:650}
+article em{color:var(--amber);font-style:normal}
+article ul,article ol{margin:0 0 1.2em;padding-left:1.35em;color:#c9dacf;font-size:15.2px}
+article li{margin:.38em 0}article li::marker{color:var(--mint)}
+blockquote{margin:1.8em 0;padding:4px 0 4px 20px;border-left:2px solid var(--mint);color:#dcece3;font-size:16.5px;line-height:1.8}
+blockquote p{margin:0;color:#dcece3;font-size:16.5px}
+blockquote cite{display:block;font-family:var(--mono);font-size:11px;color:var(--dim);font-style:normal;margin-top:8px}
+pre{background:#091712;border:1px solid var(--line);border-radius:12px;padding:16px 18px;overflow:auto;margin:1.4em 0 1.7em;font-family:var(--mono);font-size:12.5px;line-height:1.7;color:#c4d9cd}
+code{font-family:var(--mono);font-size:.9em;color:var(--amber);background:rgba(255,195,122,.07);padding:1px 5px;border-radius:4px}
+pre code{color:inherit;background:none;padding:0;font-size:inherit}
+pre .c{color:#6e897b}pre .k{color:var(--mint)}pre .s{color:var(--amber)}pre .n{color:#8ecbff}
+.callout{border:1px solid var(--line2);border-radius:14px;padding:17px 19px;background:linear-gradient(140deg,rgba(145,242,198,.08),rgba(255,195,122,.03));margin:1.6em 0;font-size:14.5px;color:#d3e4da;line-height:1.85}
+.callout b{color:var(--mint);font-family:var(--mono);font-size:11px;letter-spacing:.1em;display:block;margin-bottom:6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:1.3em 0 1.8em}
+.two div{border:1px solid var(--line);border-radius:12px;padding:14px 15px;background:rgba(13,30,24,.6)}
+.two h4{margin:0 0 7px;font-size:12px;font-family:var(--mono);letter-spacing:.06em;color:var(--mint);font-weight:500}
+.two p{font-size:13.2px;margin:0;color:var(--muted);line-height:1.8}
+hr{border:none;border-top:1px solid var(--line);margin:2.4em 0}
+.foot{border-top:1px solid var(--line);margin-top:44px;padding:28px 0 46px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--dim)}
+.foot a{color:var(--muted)}.foot a:hover{color:var(--mint);text-decoration:none}
+@media(max-width:620px){.two{grid-template-columns:1fr}.top .in{width:calc(100% - 28px)}.wrap{width:calc(100% - 32px)}article p,article ul,article ol{font-size:14.8px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="in"><a class="brand" href="index.html">← 李绍哲 · 作品集</a><a href="assets/resume.pdf" target="_blank" rel="noopener">简历 PDF ↗</a></div></header>
+
+<section class="hero"><div class="wrap">
+  <span class="eyebrow">Design Notes · Page Runtime</span>
+  <h1>数据描述一切：<br>我做过的页面引擎，和到 AI 时代想重做的事</h1>
+  <p class="sub">一份关于 PageComponent / ReportPage 的设计复盘。它不是一个公开的低代码产品，而是我在金融客户定制项目里，为了少写重复页面、又不想把业务逻辑写成一堆回调，慢慢长出来的一套东西。</p>
+  <div class="meta"><span>李绍哲 · Web 前端工程师</span><span>2021 — 2025 · 2026 重写</span><span>约 10 分钟</span></div>
+</div></section>
+
+<article class="wrap">
+
+<p>先交代结果：这套东西主要是我自己用，没有在公司推广开。它解决了我当时手上的重复交付问题，也留下了不少值得复盘的选择。今天回头看，它的价值不在“低代码”三个字，而在几件事上：<strong>页面到底是什么，数据怎么流，交互怎么被约束，以及什么时候应该停下来写普通代码。</strong></p>
+
+<h2>一、起点：我不想再写一堆“点了按钮就改 UI”的函数</h2>
+<p>金融客户的定制项目里，页面大多是同一种形状：上面一个查询表单，中间一个表格，右上角一排操作按钮，点开是弹窗或抽屉，里面有表单、表格、上传、导出、批量处理。不同客户的差别在字段、接口、权限、按钮的排列组合，以及少部分非常定制化的交互。</p>
+<p>传统写法里，每个页面都在自己的组件里写一堆 <code>useState</code>、<code>useEffect</code>、事件回调；想刷新表格就拿到 ref 手动调，想改弹窗就把一个布尔值从父组件一路传到最下面。页面一复杂，很难说清某个变化是数据带来的，还是某个回调顺手改了六处状态。我看过的一些代码，习惯在事件函数里直接操作视图、拼装结果、再手动恢复加载态；这种写法短期快，状态一多就到处是 bug。</p>
+<p>我的想法比较直接：<strong>页面结构是数据，页面状态是数据，用户的交互也先变成一次数据变化。</strong>组件提前把“数据变成什么样、视图就长成什么样”写清楚；事件函数不负责到处改 UI，只负责发出一次数据变化。这样，看数据就知道页面为什么是现在这个样子。</p>
+
+<h2>二、页面是一棵可嵌套的树：一份 schema，到处复用</h2>
+<p>在 React 里，UI 本来是一棵由数据（state / props）决定的树。我把这个想法往前推了一层：<strong>树本身也用数据描述。</strong>一个页面被抽象成 <code>PageModelType</code>：</p>
+<pre><code><span class="c">// 简化后的协议示意</span>
+<span class="k">type</span> PageModelType = {
+  title?: string[]
+  page: PageType | PageType[]      <span class="c">// 单个页面；数组 → Tabs</span>
+  dataSource?: Record&lt;string, any&gt; | Record&lt;string, any&gt;[]
+  dataIndex?: string | number      <span class="c">// 从外部数据里切一块给这个页面</span>
+  pageStyle?: CSSProperties
+}
+
+<span class="k">type</span> PageType = {
+  name?: string
+  request?: requestType            <span class="c">// 页面级取数</span>
+  requestList?: requestType[]      <span class="c">// 并行取多份数据</span>
+  pollingrequest?: pollingrequestType
+  content: ContentItem[]           <span class="c">// 要长出来的节点</span>
+}</code></pre>
+<p><code>content</code> 里每个节点带一个 <code>type</code>：查询表单、表格、描述列表、栅格布局、折叠面板、操作按钮行、上传按钮、分隔线、自定义节点。真正有意思的地方是它的<strong>递归</strong>：</p>
+<ul>
+  <li>一个 <code>GridLayout</code> 的每个栅格项，里面又是一个 <code>PageModelType</code>；</li>
+  <li>一个 <code>ModalButton</code> 点开的是弹窗或抽屉，内容还是一个 <code>PageType | PageType[]</code>，里面可以继续放表单、表格、按钮行；</li>
+  <li>折叠面板里也可以再嵌页面。</li>
+</ul>
+<p>于是整页、弹窗、抽屉、栅格里的一个区块，共用同一套页面协议。页面作者不用学三种东西，运行时只需要一个 <code>ReportPage</code> 和它的内容渲染器。</p>
+
+<h2>三、组件分两类：纯展示，和“进也数据、出也数据”</h2>
+<p>从组件角度看，我心里一直分得很清：</p>
+<div class="two">
+  <div><h4>PRESENTATIONAL</h4><p>只接收数据并展示。给它什么数据，它就长什么样；它不向上修改任何东西，也不产生副作用。这是最省心的组件。</p></div>
+  <div><h4>FORM / FIELD</h4><p>接收当前值展示，同时接收用户输入并向上传递。真正纯输入、不展示状态的很少；大部分字段或表单组件两边都要做。</p></div>
+</div>
+<p>展示组件保持纯函数；表单组件遵守受控协议（value 进、onChange 出）。连接它们跟共享数据的，是一层绑定。页面作者在 schema 里用 <code>dataIndex</code>、<code>request</code>、<code>parentProps</code> 这些声明说明数据从哪来、往哪去，组件内部不需要知道页面还有哪些兄弟节点。</p>
+<p>这套分类的好处是，无论页面树长多大，叶子节点都很容易测试；坏处是，<strong>绑定层本身会越来越重</strong>。后面会讲到，这也是这套东西最别扭的地方。</p>
+
+<blockquote><p>“感觉用函数去直接操作视图很愚蠢……在我这里，一切都是数据，UI 能产生什么变化都提前写进组件里用数据来操作 UI，这样我们只需要关注数据就可以掌握页面的一切变化。”</p><cite>—— 2026.12 一次复盘里的原话</cite></blockquote>
+
+<h2>四、业务动作也是组件：按钮不只是按钮</h2>
+<p>这套东西里，操作按钮行（<code>RowComponents</code>）是我花心思最多的地方之一。它没有把 antd 的 Button 原样摆出来，而是定义了一组有业务语义的动作类型：<code>EffectButton</code>、<code>UploadButton</code>、<code>ModalButton</code>、<code>ModalForm</code>、<code>BatchHandling</code>、<code>DownloadExcel</code>、<code>dropdownButton</code>、<code>Switch</code>……每个动作都带着它自己的行为：</p>
+<ul>
+  <li><code>request</code> 可以是函数，也可以是配置对象；动作自己跑请求、维护 loading、失败后给提示；</li>
+  <li>它的 <code>disabled</code>、<code>loading</code> 可以是函数，拿到轮询数据、表单、gridApi 后实时计算——轮询在转、数据没来，按钮就自动禁用；</li>
+  <li><code>ModalButton</code> 打开弹窗前可以走 <code>beforeOpen</code> 钩子，校验不过就不开；</li>
+  <li>下拉批量下载、上传、批量处理都各自封装成独立组件，不用每个页面重新组合。</li>
+</ul>
+<p>结果就是页面配置里出现的是“一次业务动作”，而不是“一个按钮加一串事件”。页面作者描述意图，动作组件负责它的完整生命周期。</p>
+
+<h2>五、请求和数据流是一等公民</h2>
+<p>最早做页面时，最大的重复不在 UI，而在取数。每个页面都要处理：进页面自动请求、搜索后回到第 0 页、翻页带上 <code>page/pageSize</code>、不同后端返回的分页字段不一样、轮询后要把数据写回表格、卸载时取消定时器。于是我把这些放进了页面协议：</p>
+<ul>
+  <li><code>request</code>：页面级取数。进页面、表单搜索、翻页，都走同一个取数函数；响应兼容 <code>page</code>、<code>content</code>、直接数组几种形状，总数兼容 <code>totalCount</code> / <code>totalElements</code>。</li>
+  <li><code>requestList</code>：一个页面要并行拿多份数据时，<code>Promise.all</code> 之后交给各节点按 <code>dataIndex</code> 取用。</li>
+  <li><code>pollingrequest</code>：轮询请求、间隔、回调；每次数据变动通过 <code>onChange</code> 把 <code>setDataSource</code>、<code>run/cancel</code>、message、gridLayoutApi 交回业务，离开页面时自动清理。</li>
+  <li><code>quickRquest</code>：请求引用的双通道。可以传一个完全自定义的函数，也可以传配置对象——<code>url</code>、<code>method</code>、<code>pathParams</code>、<code>requestPreProcess</code>、<code>requestPostProcess</code> 加上透传给请求库的选项。前处理返回 <code>{ error: true }</code> 就直接短路，不发明知道会失败的请求。</li>
+</ul>
+<div class="callout"><b>DESIGN PRINCIPLE 01</b>页面作者只回答“我要什么数据、在哪个节点用”；什么时候取、分页带什么参数、响应怎么兜底、轮询何时停，由运行时统一处理。</div>
+<p>为了跨节点共享数据，我还给了 ref 一套命令式 API：<code>setFormData</code>、<code>fetchData</code>、<code>setCustomerCols</code>、<code>searchFormData</code>、<code>dataSource</code>、<code>gridApi</code>，以及轮询句柄。父页面可以把子页面的 ref 拿在手里，在合适的时机刷新它。坦白说，这是很“手工”的数据流——能跑，但页面一大，父节点需要知道太多子节点的细节。</p>
+
+<h2>六、类型不是装饰：它在当配置的护栏</h2>
+<p>这套协议能写得下去，靠的是 TypeScript 的重载。页面内容、行内动作、表格列、弹窗、请求返回值都有各自复杂的联合类型：</p>
+<ul>
+  <li><code>RowType</code> 是判别联合；每种动作是 <code>Omit&lt;对应组件 Props, 被接管的字段&gt;</code> 后再加上自己的协议字段；</li>
+  <li>表格的 <code>TableType</code> 继承 <code>AgTableProps</code>，但把数据、loading、分页这些由页面运行时接管的字段拿掉；</li>
+  <li>弹窗按钮用 <code>shellType: 'modal' | 'drawer'</code> 区分壳；</li>
+  <li>金额和百分比的格式被收成命名 token：<code>N2</code>、<code>N4</code>、<code>N2%</code>、<code>N4%100</code>、<code>NK2CNY</code> 等，列定义里写一个字符串就行，不用每个页面各写一遍 formatter。</li>
+</ul>
+<p>这层的收益是 IDE 能提示、拼错的字段编译期就能发现，类型本身也在当文档用。代价也很真实：这些类型又长又互相引用，新人读懂要时间；业务一急，还是会冒出 <code>any</code> 和绕过类型的口子。</p>
+
+<h2>七、默认值、个性化覆盖，以及宿主适配</h2>
+<p>这套引擎还被用在不同客户的定制壳里，所以它必须回答“同一份配置怎么服务不同客户”。比较有意思的是个性化视图：用户拖列、隐藏列、固定列、调整宽度后，这些偏好存在后端；下次加载时，运行时拿用户保存的列顺序去排 schema 里的 <code>columns</code>，再把用户改过的属性叠回最新的列定义上。这样 <strong>schema 始终是底，用户偏好是覆盖层</strong>，后来新加的列不会因为旧视图里没有就消失。</p>
+<p>还有两个很务实的适配点：<code>PageModelType</code> 上的 <code>dataIndex</code> 可以从外部 <code>dataSource</code> 里切一块数据给当前页签/表格；<code>GridLayout</code> 渲染嵌套页面时，会把祖先的 <code>parentProps</code> 和自己的上下文拼成一个数组往里传，子节点因此能读到上层表单、gridApi、分页参数。另外，外层页面容器处理和前缀、微前端容器下的边距等都做过适配。</p>
+
+<h2>八、代价：它为什么会变成现在这样</h2>
+<p>这套东西是在真实交付里长出来的，不是先在白板上画完再实现。它解决了不少重复劳动，也留下几个诚实的局限：</p>
+<h3>1）逃生口很好用，但会反噬配置化</h3>
+<p>我坚持留了 <code>node</code> 这个口子：可以是一个 <code>ReactNode</code>，也可以是拿 <code>dataSource</code> 返回节点的函数；行内操作也有 <code>ReactNode</code> 类型，能拿到表单、gridApi、onFinish。好处是遇到特殊交互不用改框架；坏处是，一旦复杂页面都靠 <code>node</code> 和函数请求实现，schema 就退化成一层壳，“配置驱动”只剩形式。这个边界只能靠团队约定和判断，不是技术能自动保证的。</p>
+<h3>2）跨节点数据共享，最后是靠回调和重复代码顶住的</h3>
+<p>数据确实是一等公民，但当时并没有一根真正统一的响应式“水管”。<code>parentProps</code> 传来传去、ref 暴露一堆方法、每个节点的回调各自把数据塞回自己的 state——这些重复代码，本质上是在手工模拟一根共享数据总线。节点少的时候没问题，节点一多，每加一个字段要改几个地方。这个问题我后来想过用状态库解决，但节点太多，改造成本又让人停下来。</p>
+<h3>3）真正绑住它的不是 DVA，是 umi-request</h3>
+<p>很多人以为这套东西和 DVA 绑得很深，其实核心组件里没有直接连 DVA；它对外部依赖最深的是 <code>quickRquest</code> 直接引用了宿主项目封装的请求模块和 <code>umi-request</code> 的选项类型，默认的 POST、JSON、错误处理都在那一层；再加上对主题前缀、权限判断、上传下载和几个业务 service 的依赖，让它很难直接拿去别的 React 项目里跑。</p>
+<h3>4）它没在团队里推广开</h3>
+<p>原因有好几层：别人已经有自己的偏好和方案，配置驱动的学习成本、私有业务的绑定、缺少足够好的文档与可视化编辑，都让它更像“我自己的效率工具”。技术上的自洽，并没有自动变成产品上的被需要。</p>
+
+<h2>九、如果今天重做：从“低代码平台”变成“受约束的页面运行时”</h2>
+<p>现在有了 LLM，我对它的想法变了。以前它解决的是“人少写几个页面”；今天人手写 React 已经很快，真正缺的是<strong>让生成出来的 UI 有边界、可校验、可回滚的运行时</strong>。如果重做，我会做下面这几个决定：</p>
+<ul>
+  <li><strong>一根真正的数据水管，而不是 props 和 ref 的手工接力。</strong>页面级或应用级一个响应式 store，节点用 selector 订阅自己关心的数据切片，用带校验的 action 修改；纯展示组件保持纯函数，表单字段用受控协议，由一层通用的绑定把两者接进水管。</li>
+  <li><strong>交互是数据，但动作由运行时执行。</strong><code>set</code>、<code>request</code>、<code>validate</code>、<code>openModal</code>、<code>refresh</code> 这些动作都成为 schema 里可序列化的描述，运行时维护动作注册表与副作用；函数只作为受控扩展点，不能混进后端保存的元数据里。</li>
+  <li><strong>UI 元数据和用户数据分开存，但都能持久化。</strong>页面 schema、组件注册表、动作名、数据绑定路径、权限点，都可以从后端加载；可视化编辑器只是编辑这份 schema 的另一个前端；AI 生成页面也只是生成这份 schema，并在渲染前用类型 / JSON Schema 校验、预览和截图自检。</li>
+  <li><strong>先做一个最小 demo，而不是重写一个平台。</strong>选一个真实页面，把跨节点读写都收进一层 store，schema 从 JSON 读，组件只声明绑定；跑通之后再看要不要做多租户、版本迁移、可视化编辑和 AI 生成。</li>
+</ul>
+<p>这也是我现在对 AI 编程的态度：<strong>AI 很会写实现，但边界、校验、测试、回滚这些工程约束仍然需要人来设计。</strong>页面引擎恰好可以成为那个约束层——把“页面可以长成什么样、交互可以做什么”写进可验证的数据里。</p>
+
+<hr>
+<p>如果只看一句话：<strong>我想做的事情，是把已知的重复交付沉淀为有类型的默认路径，把变化留给函数与自定义节点；数据描述一切，视图只是它的投影。</strong>这套引擎本身可能只适合留在我的经历里，但这句话我会继续带下去。</p>
+
+<div class="foot">
+  <span>© 2026 李绍哲 · <a href="index.html">返回作品集</a></span>
+  <span><a href="assets/resume.pdf" target="_blank" rel="noopener">下载简历 PDF ↗</a> · <a href="mailto:1154736596@qq.com">1154736596@qq.com</a></span>
+</div>
+</article>
+</body>
+</html>
