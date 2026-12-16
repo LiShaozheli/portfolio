@@ -7,7 +7,7 @@
 ## 内容
 
 - `index.html` — 作品集首页：LOOM 本地记忆系统、歌单管理系统（laitingge.com）、PageComponent / ReportPage 页面引擎、AggloTreeTable、dsh-convo-paper，以及经历、技能与联系方式
-- `low-code-design.html` — 技术文章：《PageRuntime：配置驱动的 React CRUD 页面引擎设计与实现》
+- `low-code-design.html` — 技术文章：《PageRuntime：数据驱动的 React 页面引擎设计与实现》
 - 相关开源项目：[PageRuntime](https://github.com/LiShaozheli/page-runtime)（[在线 Demo](https://lishaozheli.github.io/page-runtime/)）— 从内部页面引擎抽出的通用内核
 - `assets/` — 线上歌单系统截图与简历 PDF
 - 本地预览：直接用浏览器打开 `index.html`，或 `python -m http.server 8080 --directory .`

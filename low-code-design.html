@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PageRuntime：配置驱动的 React CRUD 页面引擎设计与实现 · 李绍哲</title>
-<meta name="description" content="PageRuntime 技术设计与实现：页面协议、请求层、ag-Grid 表格封装、动作组件、类型系统，以及从内部 PageComponent / ReportPage 抽离开源时的工程处理和已知限制。">
+<title>PageRuntime：数据驱动的 React 页面引擎设计与实现 · 李绍哲</title>
+<meta name="description" content="PageRuntime 设计与实现：以数据描述页面、组件和交互为核心思想，介绍页面协议、请求层、组件模型、共享数据管道的现状，以及后端元数据与可视化编辑的目标架构。">
 <meta name="author" content="李绍哲">
 <style>
 :root{--bg:#07110e;--panel:#0b1a16;--panel2:#0f231d;--ink:#eef6f1;--muted:#a9c0b4;--dim:#80998d;--line:rgba(198,255,226,.13);--line2:rgba(198,255,226,.24);--mint:#91f2c6;--amber:#ffc37a;--blue:#8ecbff;--sans:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;--mono:"Cascadia Code",Consolas,"SFMono-Regular",monospace}
@@ -45,13 +45,17 @@ td code{white-space:nowrap}
 .callout p{margin:0 0 .5em;font-size:14px;color:#d3e4da}.callout p:last-child{margin-bottom:0}
 .callout b{color:var(--mint);font-family:var(--mono);font-size:11px;letter-spacing:.1em;display:block;margin-bottom:5px}
 .diagram{background:#091712;border:1px solid var(--line);border-radius:11px;padding:15px 17px;margin:1.2em 0 1.6em;font-family:var(--mono);font-size:12px;line-height:1.75;color:#b7d2c4;white-space:pre;overflow:auto}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:1.2em 0 1.6em}
+.two div{border:1px solid var(--line);border-radius:11px;padding:13px 15px;background:var(--panel)}
+.two h4{margin:0 0 6px;font-size:11.5px;font-family:var(--mono);letter-spacing:.08em;color:var(--mint);font-weight:500}
+.two p{font-size:13.4px;margin:0;color:#c0d4c8;line-height:1.8}
 hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
 .end-links{display:flex;flex-wrap:wrap;gap:10px;margin:1.4em 0 1.8em}
 .end-links a{border:1px solid var(--line2);border-radius:9px;padding:8px 12px;font-size:13px;color:#d7e9df}
 .end-links a:hover{border-color:var(--mint);color:var(--mint);text-decoration:none}
 .foot{border-top:1px solid var(--line);margin-top:38px;padding:26px 0 46px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--dim)}
 .foot a{color:var(--muted)}.foot a:hover{color:var(--mint);text-decoration:none}
-@media(max-width:620px){.top .in{width:calc(100% - 28px)}.wrap{width:calc(100% - 32px)}article p,article ul,article ol{font-size:14.8px}article{padding-top:28px}table{display:block;overflow-x:auto}}
+@media(max-width:620px){.top .in{width:calc(100% - 28px)}.wrap{width:calc(100% - 32px)}article p,article ul,article ol{font-size:14.8px}article{padding-top:28px}table{display:block;overflow-x:auto}.two{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -59,9 +63,9 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
 
 <section class="hero"><div class="wrap">
   <span class="eyebrow">Technical Notes · PageRuntime 0.1.0</span>
-  <h1>PageRuntime：<br>配置驱动的 React CRUD 页面引擎设计与实现</h1>
-  <p class="sub">用 JS/JSON 对象描述页面结构、请求和操作动作，由运行时渲染为搜索表单、ag-Grid 表格、弹窗和嵌套页面。本文介绍它的协议设计、核心流程、实现细节，以及从内部 PageComponent / ReportPage 抽离开源时处理的问题。</p>
-  <div class="meta"><span>李绍哲</span><span>2026-12-16</span><span>PageRuntime 0.1.0</span><span>约 12 分钟阅读</span></div>
+  <h1>PageRuntime：<br>数据驱动的 React 页面引擎设计与实现</h1>
+  <p class="sub">从“数据描述页面与交互”这一设计思想出发，说明 PageRuntime 的页面协议、请求层、组件模型、共享数据管道的当前实现，以及面向后端保存 UI 元数据和可视化配置的目标架构。</p>
+  <div class="meta"><span>李绍哲</span><span>2026-12-16</span><span>PageRuntime 0.1.0</span><span>约 15 分钟阅读</span></div>
   <div class="hero-links">
     <a href="https://github.com/LiShaozheli/page-runtime" target="_blank" rel="noopener">GitHub 仓库 ↗</a>
     <a href="https://lishaozheli.github.io/page-runtime/" target="_blank" rel="noopener">在线 Demo ↗</a>
@@ -70,49 +74,100 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
   <nav class="toc" aria-label="文章目录">
     <div class="h">CONTENTS</div>
     <ol>
-      <li><a href="#s1">背景与目标</a></li>
-      <li><a href="#s2">总体架构</a></li>
-      <li><a href="#s3">页面协议：PageModel / PageType</a></li>
-      <li><a href="#s4">请求与数据流</a></li>
-      <li><a href="#s5">表格层 AgTable</a></li>
-      <li><a href="#s6">动作组件与嵌套页面</a></li>
-      <li><a href="#s7">类型系统与扩展点</a></li>
-      <li><a href="#s8">开源抽离与工程处理</a></li>
-      <li><a href="#s9">已知限制与后续规划</a></li>
+      <li><a href="#s1">核心设计思想</a></li>
+      <li><a href="#s2">当前版本的范围</a></li>
+      <li><a href="#s3">总体架构</a></li>
+      <li><a href="#s4">页面协议：PageModel / PageType</a></li>
+      <li><a href="#s5">请求与数据流</a></li>
+      <li><a href="#s6">表格层 AgTable</a></li>
+      <li><a href="#s7">动作组件与嵌套页面</a></li>
+      <li><a href="#s8">类型系统与扩展点</a></li>
+      <li><a href="#s9">开源抽离与工程处理</a></li>
+      <li><a href="#s10">已知限制与后续规划</a></li>
     </ol>
   </nav>
 </div></section>
 
 <article class="wrap">
 
-<h2 id="s1">一、背景与目标</h2>
-<p>PageRuntime 是从一套内部页面引擎（PageComponent / ReportPage）抽出来的通用内核。内部版本在 2021 至 2025 年间用于多个金融客户的定制中后台项目。2026 年整理开源时，去掉了客户业务页面、内部服务依赖和宿主专用配置，只保留页面运行时相关的代码，并补了一个可离线运行的示例。</p>
-<p>目标场景是典型的“查询表单 + 操作栏 + 数据表格 + 弹窗表单 / 明细”的中后台 CRUD 页面。这类页面的共同点：</p>
+<h2 id="s1">一、核心设计思想</h2>
+<p>PageRuntime 的出发点是对页面状态管理的看法，而不是“做一个低代码平台”。在常见的页面开发方式里，用户点击按钮后，事件回调会直接修改组件里的几处 <code>useState</code>、调用子组件 ref、切换弹窗变量，或者直接操作 DOM。页面简单时这样写很快；页面复杂后，一次交互会影响哪些状态、哪个组件应该刷新，往往分散在多个回调里，问题难以定位，也不好测试。</p>
+<p>这个项目采用另一条路径：<strong>把页面及其变化都当作数据来处理</strong>。页面结构、组件描述、页面状态、业务数据、页面状态的变化以及用户的交互结果，全部以数据表达；视图是这些数据经过组件映射后的结果。开发者关注数据如何变化，视图如何更新由运行时和组件共同保证。具体可以拆成下面四点。</p>
+
+<h3>1.1 页面是数据的函数</h3>
+<p>设页面在某一时刻的状态为 <code>data</code>，渲染结果为 <code>UI</code>，那么可以写成：</p>
+<pre><code>UI = render(PageSchema, data)</code></pre>
+<p>其中：</p>
 <ul>
-  <li>交互模式固定：条件查询、分页、重置、行选择、批量操作、弹窗提交、结果提示；</li>
-  <li>变化的部分集中在字段、列、接口地址、权限、按钮组合和少量定制交互；</li>
-  <li>多个客户 / 多个 SDK 项目的组件行为需要保持一致，但各自的后端协议和页面配置又不一样。</li>
+  <li><code>PageSchema</code> 是页面元数据，描述页面由哪些节点组成、每个节点用什么组件渲染、数据从哪里来；</li>
+  <li><code>data</code> 包含业务数据和页面状态，例如查询条件、分页参数、表格数据、弹窗打开状态、选中行；</li>
+  <li><code>render</code> 是运行时与组件；用户操作不直接修改视图，而是先转换成一次数据变更，视图再根据新的数据重新计算。</li>
 </ul>
-<p>项目要解决的问题可以拆成三条：</p>
+<p>在这个模型下，交互的链路是固定的：<em>用户输入</em> → <em>数据变更（action / setState / 请求结果）</em> → <em>视图更新</em>。组件提前定义“数据为什么值时显示什么、哪些交互会产生哪些数据变化”，业务侧不再需要到处写直接修改视图的命令式代码。</p>
+
+<h3>1.2 组件按数据流方向分为两类</h3>
+<p>从数据流方向看，页面中的组件可以分成两类：</p>
+<div class="two">
+  <div><h4>PRESENTATIONAL · 纯展示组件</h4><p>接收数据并将其渲染为界面，不向上写入数据，也不产生副作用。这类组件最容易测试和复用：输入相同数据，输出相同视图。</p></div>
+  <div><h4>FIELD / FORM · 受控输入组件</h4><p>接收当前值用于展示，同时接收用户输入并把输入向上传递。真实的表单组件大多两者兼具：既显示已有数据，也接受修改；协议通常是 <code>value</code> 进、<code>onChange</code> / <code>onFinish</code> 出。</p></div>
+</div>
+<p>只接收输入、不展示任何现有值的组件很少。运行时的职责，是用统一的绑定层把这两类组件接入页面数据：纯展示组件保持无状态，受控输入组件只负责把用户输入转换成数据变更，不关心数据会被哪些其他节点使用。</p>
+
+<h3>1.3 UI 树与跨节点数据访问</h3>
+<p>页面 UI 是一棵树：从根节点开始，一个节点一个节点地向下展开；数据也沿着这棵树从上往下流动。一部分节点只需要自己所需的数据，但实际业务里经常出现跨节点的数据依赖：</p>
+<ul>
+  <li>查询表单的值影响表格请求参数；</li>
+  <li>表格选中行需要被操作栏的按钮读取；</li>
+  <li>弹窗内的表单提交后需要刷新外层的列表；</li>
+  <li>多层 <code>GridLayout</code> 或嵌套页面里的组件可能需要读取祖先页面上的表单值、表格 API 或数据。</li>
+</ul>
+<p>如果只靠逐层传递 props，这些跨节点依赖会让中间层组件被迫携带与自己无关的参数；如果每个节点都自己维护一份局部状态，又需要大量额外的同步代码，才能让其他节点实时读到同一份数据。当前 0.1.0 为了让每个子节点都能读到其他节点的最新数据，写了不少重复的 props / <code>parentProps</code> / ref / 回调转发代码；也尝试过用状态库统一管理，但节点数量多、改动面大，最后只留下一个未接入主流程的 <code>StoreContext</code>。</p>
+<p>因此，这套引擎的目标数据模型是：<strong>在 UI 树之外维护一根共享的响应式数据管道</strong>。每个节点都可以接入这根管道，读取自己需要的数据，并通过受控的方式修改数据；数据变化后，依赖它的节点自动更新。这里的“管道”在实现上对应一个响应式的 store：</p>
+<ul>
+  <li><strong>读</strong>：节点通过 selector 或数据路径订阅自己用到的数据切片，数据变化时只更新依赖它的节点；</li>
+  <li><strong>写</strong>：节点不直接修改共享对象，而是派发 action（或调用 store 提供的更新方法）；写入经过统一的校验、权限与日志机制；</li>
+  <li><strong>派生</strong>：查询条件拼接、分页、数据格式化、请求状态、派生数据由运行时统一处理。</li>
+</ul>
+
+<h3>1.4 目标形态与最终形态</h3>
+<p>按上述思路往前推，目标系统与理想系统的分工如下：</p>
 <table>
-  <thead><tr><th>问题</th><th>PageRuntime 的处理方式</th></tr></thead>
+  <thead><tr><th>能力</th><th>目标形态</th><th>最终形态（长远设想）</th></tr></thead>
   <tbody>
-    <tr><td>页面结构与交互重复实现</td><td>用一份 <code>PageModelType</code> 描述页面；<code>ReportPage</code> 和内容渲染器按配置生成界面，页面-弹窗-栅格共用同一套协议</td></tr>
-    <tr><td>请求、分页、错误提示逻辑分散</td><td>页面级 <code>request</code> / <code>requestList</code> / <code>pollingrequest</code>，统一封装在 <code>QuickRequest</code> 和 <code>Report</code> 中</td></tr>
-    <tr><td>业务操作散落在事件回调里</td><td>把上传、导出、弹窗提交、批量处理、异步按钮做成带自己生命周期的动作组件</td></tr>
+    <tr><td>UI 结构</td><td>页面用可序列化的 schema 描述</td><td>UI 元数据保存在后端，运行时按需拉取</td></tr>
+    <tr><td>数据访问</td><td>页面级共享响应式 store，节点按 selector 订阅、按 action 修改</td><td>用户数据也由后端统一提供，前端按 schema 与数据渲染</td></tr>
+    <tr><td>交互</td><td>事件转换为 action；请求、校验、弹窗等生命周期由运行时管理</td><td>交互动作也可序列化、配置化</td></tr>
+    <tr><td>前端职责</td><td>组件实现 + 页面运行时</td><td>前端只保留通用运行时和组件库，业务页面由元数据驱动</td></tr>
+    <tr><td>页面生产</td><td>熟悉代码的开发者编写页面配置</td><td>提供可视化编辑器，非开发者也可以搭建和修改页面；AI 生成也可作为配置生产方式</td></tr>
   </tbody>
 </table>
-<p>非目标：不做可视化拖拽编辑器，不做通用表单设计器，不负责后端数据建模。它只处理“拿到一份页面配置以后如何渲染、取数、分发动作”。</p>
+<div class="callout"><b>当前实现与目标的关系</b><p>当前开源版本 PageRuntime 0.1.0 实现的是这套思想的前半部分：页面结构、请求、表格与操作动作的数据化，以及对应的 React 渲染运行时。共享响应式数据管道、UI 元数据后端存储、可视化编辑和完整可序列化的动作模型尚未实现；下文会逐项说明当前做到哪一步、差距在哪里。把这套设想写在这里，是为了让后面的组件和协议设计有明确的上下文，而不是把它们当成互不相干的配置项。</p></div>
 
-<h2 id="s2">二、总体架构</h2>
-<p>运行时分为页面壳、内容渲染器、请求层、基础组件四部分：</p>
+<h2 id="s2">二、当前版本的范围</h2>
+<p>PageRuntime 0.1.0 是从 2021–2025 年间一套内部页面引擎（PageComponent / ReportPage）中抽出的通用内核。它当前覆盖的范围：</p>
+<table>
+  <thead><tr><th>已实现</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>页面协议</td><td><code>PageModelType</code> / <code>PageType</code> / <code>content</code> 联合类型；整页、Tabs、弹窗、栅格、折叠面板可递归使用同一套页面描述</td></tr>
+    <tr><td>内容渲染器</td><td><code>Report</code> 按 <code>content</code> 渲染查询表单、表格、描述列表、按钮行、上传、自定义节点等；管理页面级请求、分页、搜索、轮询和 ref API</td></tr>
+    <tr><td>请求层</td><td><code>QuickRequest</code> 支持函数请求与配置请求；配置请求包含 <code>pathParams</code>、<code>requestPreProcess</code>、<code>requestPostProcess</code>；默认用 <code>fetch</code>，可替换传输层</td></tr>
+    <tr><td>表格层</td><td><code>AgTable</code> 对 ag-grid 27 封装：列加工、命名格式化、编辑器、分页、行选择、批量操作入口</td></tr>
+    <tr><td>动作组件</td><td><code>EffectButton</code>、<code>ModalButton</code>、<code>ModalForm</code>、<code>UploadButton</code>、<code>DownloadExcel</code>、<code>DropdownButton</code>、<code>BatchHandling</code> 等</td></tr>
+    <tr><td>类型定义</td><td>页面、表格、请求、动作、弹窗参数的 TypeScript 类型</td></tr>
+    <tr><td>可运行示例</td><td>Vite demo：mock 请求、查询/重置、分页、行选择、异步按钮、嵌套弹窗页面</td></tr>
+  </tbody>
+</table>
+<p>尚未实现的部分：共享响应式数据管道（代码里只有一个未接入主流程的 <code>StoreContext</code> 雏形）；UI 元数据与用户数据的后端存储；可视化页面编辑器；动作与页面元数据的完整序列化（当前允许函数式请求、<code>node</code> 渲染函数等运行时扩展点）；完整的自动化测试与发布级稳定性。后文涉及的数据流实现，均指当前 0.1.0 的代码。</p>
+
+<h2 id="s3">三、总体架构</h2>
+<p>围绕上述目标，当前运行时分成页面壳、内容渲染器、请求层和基础组件四部分：</p>
 <div class="diagram">PageModelType
   ├─ title / pageStyle / tabProps
   └─ page: PageType | PageType[]
        ├─ ReportPage           页面外壳：PageContainer、Tabs、ref 转发
        │    └─ Report          单个 PageType 的内容渲染与数据管理
        │         ├─ QuickRequest   函数 / 配置双通道请求 + 传输适配器
-       │         ├─ SearchForm     查询表单（@ant-design/pro-components BetaSchemaForm）
+       │         ├─ SearchForm     查询表单（ProComponents BetaSchemaForm）
        │         ├─ AgTable        ag-grid 27 封装、列格式化、分页、编辑器
        │         ├─ RowComponents  行内动作分发
        │         │    ├─ EffectButton / ModalButton / ModalForm
@@ -120,10 +175,10 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
        │         │    └─ BatchHandling / Checkbox / Switch / Alert / ReactNode
        │         ├─ GridLayout / NewCollapse  嵌套 ReportPage
        │         └─ node / descriptions / divider / UploadButton
-       └─ 业务页面只负责提供配置和请求函数</div>
-<p>模块职责划分如下：</p>
+       └─ 业务页面只负责提供配置与请求函数</div>
+<p>各模块职责：</p>
 <table>
-  <thead><tr><th>模块</th><th>职责</th><th>关键文件（开源版）</th></tr></thead>
+  <thead><tr><th>模块</th><th>职责</th><th>关键文件</th></tr></thead>
   <tbody>
     <tr><td>ReportPage</td><td>页面外层容器；单页 / Tabs；remount 控制；ref 转发</td><td><code>ReportPage/index.tsx</code></td></tr>
     <tr><td>Report</td><td>按 <code>content</code> 渲染；页面取数、分页、表单查询、轮询回调、ref API</td><td><code>ReportPage/report.tsx</code></td></tr>
@@ -135,9 +190,9 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
   </tbody>
 </table>
 
-<h2 id="s3">三、页面协议：PageModel / PageType</h2>
-<h3>3.1 基本结构</h3>
-<p>页面配置由 <code>PageModelType</code> 和 <code>PageType</code> 描述，下面是从 <code>ReportPage/typing.d.ts</code> 摘出的核心字段（已省略注释）：</p>
+<h2 id="s4">四、页面协议：PageModel / PageType</h2>
+<h3>4.1 基本结构</h3>
+<p>页面由 <code>PageModelType</code> 和 <code>PageType</code> 描述，以下是从 <code>ReportPage/typing.d.ts</code> 摘出的核心字段（省略注释）：</p>
 <pre><code><span class="k">export interface</span> PageModelType {
   title?: string[]
   page: PageType | PageType[]          <span class="c">// 单个页面；数组时渲染为 Tabs</span>
@@ -162,8 +217,8 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
   content: ContentItem[]
 }</code></pre>
 
-<h3>3.2 content 节点类型</h3>
-<p><code>content</code> 是一个联合类型数组。运行时会根据节点上的 <code>type</code> 字段选择对应渲染分支：</p>
+<h3>4.2 content 节点类型</h3>
+<p><code>content</code> 是联合类型数组。运行时会根据节点上的 <code>type</code> 选择对应渲染分支：</p>
 <table>
   <thead><tr><th><code>type</code></th><th>渲染组件</th><th>说明</th></tr></thead>
   <tbody>
@@ -179,9 +234,9 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
   </tbody>
 </table>
 
-<h3>3.3 递归页面模型</h3>
-<p>这套协议里，页面不是最外层才有的东西。<code>ModalButtonType</code> 的 <code>page</code> 字段是 <code>PageType | PageType[]</code>，所以一个弹窗 / 抽屉的内容可以继续使用整套页面协议；<code>GridLayout</code>、<code>NewCollapse</code> 同理。这样页面、弹窗、栅格区块之间不需要维护两套配置结构。</p>
-<pre><code><span class="c">// 行内一个弹窗按钮：点击后渲染一个嵌套页面</span>
+<h3>4.3 递归页面模型</h3>
+<p>页面不是只有最外层才能使用的概念。<code>ModalButtonType.page</code> 是 <code>PageType | PageType[]</code>，弹窗或抽屉内容可以继续使用整套页面协议；<code>GridLayout.colGroup[].page</code>、<code>NewCollapse</code> 同理。</p>
+<pre><code><span class="c">// 行内弹窗按钮：点击后渲染一个嵌套页面</span>
 {
   type: <span class="s">'ModalButton'</span>,
   text: <span class="s">'查看明细'</span>,
@@ -194,11 +249,10 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
     ],
   },
 }</code></pre>
-<p><code>PageType.dataIndex</code> 用于从外部 <code>dataSource</code> 中切片：当页面或表格配置了 <code>dataIndex</code>，渲染时取 <code>dataSource[dataIndex]</code>，取不到时退回整个 <code>dataSource</code>。<code>GridLayout</code> 渲染每个栅格子页面时，会把祖先的 <code>formRef</code>、<code>gridApi</code>、<code>formData</code>、<code>dataSource</code> 和祖先的 <code>parentProps</code> 合并成新的数组继续向下传递。</p>
+<p><code>PageType.dataIndex</code> 用于从外部 <code>dataSource</code> 切片：配置了 <code>dataIndex</code> 时取 <code>dataSource[dataIndex]</code>，取不到时退回整个 <code>dataSource</code>。<code>GridLayout</code> 渲染每个栅格子页面时，会把祖先的 <code>formRef</code>、<code>gridApi</code>、<code>formData</code>、<code>dataSource</code> 与祖先的 <code>parentProps</code> 合并为新数组继续向下传递。</p>
 
-<h2 id="s4">四、请求与数据流</h2>
-<h3>4.1 请求类型：函数与配置对象</h3>
-<p><code>QuickRequest</code> 定义了两类请求：</p>
+<h2 id="s5">五、请求与数据流</h2>
+<h3>5.1 请求类型：函数与配置对象</h3>
 <pre><code><span class="k">export type</span> requestType&lt;T = { error: boolean; data?: any }&gt; =
   | requestFunType&lt;T&gt;
   | requestObjType&lt;T&gt;
@@ -216,53 +270,53 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
   requestPreProcess?: (params, props, message) =&gt; any
   requestPostProcess?: (data, arg, message) =&gt; any
 } &amp; RequestOptions</code></pre>
-<p>函数请求由调用方完全控制；对象请求走运行时的处理流程：</p>
+<p>函数请求由调用方完全控制；配置对象请求按以下步骤处理：</p>
 <ol>
   <li><code>pathParams</code> 根据业务参数生成路径后缀；</li>
-  <li><code>requestPreProcess</code> 加工请求参数，返回 <code>{ error: true }</code> 时直接结束，不发送请求；</li>
+  <li><code>requestPreProcess</code> 加工请求参数；返回 <code>{ error: true }</code> 时直接结束，不发送请求；</li>
   <li>默认按 <code>method</code> 区分 <code>data</code>（POST）和 <code>params</code>（GET）；预处理也可以返回 <code>{ body, params }</code> 显式指定；</li>
   <li>调用 <code>transport</code> 发送请求；</li>
   <li>非错误响应交给 <code>requestPostProcess</code>，处理通知、转换数据结构或覆盖返回值。</li>
 </ol>
 
-<h3>4.2 传输层替换</h3>
-<p>内部版本的传输层是项目封装的请求模块和 <code>umi-request</code>。开源版把它换成了默认的 <code>fetch</code> 实现：</p>
+<h3>5.2 传输层替换</h3>
+<p>内部版本的传输层使用当时项目的请求模块和 <code>umi-request</code>。开源版换成默认的 <code>fetch</code> 实现：</p>
 <pre><code><span class="k">const</span> defaultTransport: RequestTransport = async (url, options) =&gt; {
   <span class="k">const</span> { method = <span class="s">'POST'</span>, headers = {}, data, params, ...rest } = options;
-  <span class="c">// GET 的 params 会被拼到 query string，POST 的 data 以 JSON 发送</span>
+  <span class="c">// GET 的 params 拼到 query string；POST 的 data 以 JSON 发送</span>
   <span class="k">const</span> res = await fetch(finalUrl, {
     method: String(method || <span class="s">'GET'</span>).toUpperCase(),
     headers: { <span class="s">'Content-Type'</span>: <span class="s">'application/json'</span>, ...headers },
     body,
     ...rest,
   });
-  <span class="c">// 如果后端返回 { error, data } 信封则直接透传，否则包装为 { error: false, data }</span>
+  <span class="c">// 后端返回 { error, data } 信封时透传，否则包装为 { error: false, data }</span>
 };
 
 <span class="k">export const</span> setRequestTransport = (next: RequestTransport) =&gt; { transport = next; };</code></pre>
-<p>这样页面的请求写法不需要动，传输层可以按项目替换为 axios、umi-request、tRPC 或本地 mock。</p>
+<p>这样页面请求写法不变，传输层可以按项目替换为 axios、umi-request、tRPC 或本地 mock。</p>
 
-<h3>4.3 Report 中的数据流</h3>
-<p><code>Report</code> 是单个 <code>PageType</code> 的数据管理方，主要状态包括：</p>
+<h3>5.3 Report 中的数据流</h3>
+<p><code>Report</code> 管理单个 <code>PageType</code> 的数据，当前主要状态：</p>
 <pre><code><span class="k">const</span> [dataSource, setDataSource] = useState(defaultData);
 <span class="k">const</span> [paginationParams, setPaginationParams] = useState({ page: 0, pageSize: defaultPageSize });
 <span class="k">const</span> [loading, setLoading] = useState(false);
 <span class="k">const</span> [searchFormData, setSearchFormData] = useState({});
 <span class="k">const</span> searchFormRef = useRef&lt;ProFormInstance&gt;();</code></pre>
-<p>取数主流程如下：</p>
+<p>取数主流程：</p>
 <ul>
   <li>初始化时扫描 <code>content</code>，找到第一个 <code>type: 'form'</code> 和第一个 <code>type: 'table'</code>；</li>
-  <li><code>fetchData()</code> 组装请求参数：如果表格开启分页，参数为 <code>{ ...paginationParams, ...formData }</code>；否则只传表单数据；</li>
-  <li>请求结果按 <code>data.page</code> → <code>data.content</code> → <code>data</code> 的顺序取列表；总数取 <code>totalCount</code> 或 <code>totalElements</code>；</li>
-  <li><code>useEffect</code> 监听 <code>paginationParams</code>、<code>request</code>、<code>searchFormRef</code>，变化时重新取数；表单提交和重置都会把页码设回 0；</li>
-  <li>搜索表单提交后调用 <code>onFinish</code>：先 <code>setLoading(true)</code>，再更新分页对象触发上面的 effect。</li>
+  <li><code>fetchData()</code> 组装参数：表格开启分页时为 <code>{ ...paginationParams, ...formData }</code>，否则只传表单数据；</li>
+  <li>列表按 <code>data.page</code> → <code>data.content</code> → <code>data</code> 的顺序获取；总数取 <code>totalCount</code> 或 <code>totalElements</code>；</li>
+  <li><code>useEffect</code> 监听 <code>paginationParams</code>、<code>request</code>、<code>searchFormRef</code>，变化时重新取数；查询和重置都把页码设回 0；</li>
+  <li>表单提交触发 <code>onFinish</code>：先 <code>setLoading(true)</code>，再更新分页对象触发上面的 effect。</li>
 </ul>
-<p><code>requestList</code> 用于并行取多份数据：</p>
+<p><code>requestList</code> 用于并行获取多份数据：</p>
 <pre><code><span class="k">const</span> requestListData = await Promise.all(
   requestList.map((item) =&gt; quickRquest(item, undefined, { parentProps, searchFormRef })),
 );
 setDatas(requestListData);</code></pre>
-<p><code>pollingrequest</code> 交给 ahooks 的 <code>useRequest</code>。开源版补了一个 <code>ready</code> 守卫：未配置轮询时不会执行空服务，避免把 <code>undefined</code> 传给 <code>quickRquest</code> 后在解构 <code>method</code> 时抛错。</p>
+<p><code>pollingrequest</code> 交给 ahooks 的 <code>useRequest</code>。开源版补了 <code>ready</code> 守卫，避免未配置轮询时执行空服务、在 <code>quickRquest</code> 解构 <code>method</code> 时抛错：</p>
 <pre><code><span class="k">const</span> polling = useRequest(
   () =&gt;
     pollingrequest?.request
@@ -271,8 +325,8 @@ setDatas(requestListData);</code></pre>
   { ...(pollingrequest || {}), ready: Boolean(pollingrequest?.request) },
 );</code></pre>
 
-<h3>4.4 命令式 API</h3>
-<p><code>Report</code> 通过 <code>forwardRef</code> + <code>useImperativeHandle</code> 向父级暴露以下方法：</p>
+<h3>5.4 命令式 API</h3>
+<p><code>Report</code> 通过 <code>forwardRef</code> + <code>useImperativeHandle</code> 向父级暴露以下成员：</p>
 <table>
   <thead><tr><th>成员</th><th>作用</th></tr></thead>
   <tbody>
@@ -285,17 +339,17 @@ setDatas(requestListData);</code></pre>
     <tr><td><code>polling</code></td><td>轮询句柄（data / run / cancel）</td></tr>
   </tbody>
 </table>
-<p><code>ReportPage</code> 的 ref 在 <code>Report</code> 的 ref 基础上增加了 <code>setTabKey</code>，从而支持从外部切换当前激活的 Tab。</p>
+<p><code>ReportPage</code> 的 ref 在 <code>Report</code> 的基础上增加了 <code>setTabKey</code>，支持从外部切换当前 Tab。这里的 ref、<code>parentProps</code> 和回调，就是前文所说“当前靠手工传递跨节点数据”的具体实现。</p>
 
-<h2 id="s5">五、表格层 AgTable</h2>
-<p><code>AgTable</code> 对 ag-grid 27 做了一层封装，核心逻辑在 <code>AgTable/index.tsx</code> 和 <code>AgTable/utils.tsx</code>：</p>
+<h2 id="s6">六、表格层 AgTable</h2>
+<p><code>AgTable</code> 对 ag-grid 27 做封装，核心逻辑在 <code>AgTable/index.tsx</code> 和 <code>AgTable/utils.tsx</code>：</p>
 <ul>
-  <li><strong>列加工</strong>：<code>handleColumns</code> 把页面配置里的简化列定义转换为 ag-grid 的 <code>ColDef</code>，并挂上 <code>valueFormatter</code>；</li>
-  <li><strong>统一格式化</strong>：<code>FormatType</code> 提供了一组命名格式，如 <code>N2</code>、<code>N4</code>、<code>N2%</code>、<code>N4%100</code>、<code>NK2CNY</code>；<code>valueFormatter</code> 根据格式 token 和 <code>valueEnum</code> 生成显示文本；数值格式化通过 <code>formatNumber</code>（BigNumber.js 的 <code>toFormat</code>）处理，避免直接使用原生浮点运算；</li>
+  <li><strong>列加工</strong>：<code>handleColumns</code> 将页面配置里的简化列定义转换为 ag-grid 的 <code>ColDef</code>，并挂上 <code>valueFormatter</code>；</li>
+  <li><strong>统一格式化</strong>：<code>FormatType</code> 提供一组命名格式，如 <code>N2</code>、<code>N4</code>、<code>N2%</code>、<code>N4%100</code>、<code>NK2CNY</code>；<code>valueFormatter</code> 根据格式 token 和 <code>valueEnum</code> 生成显示文本；数值格式化通过 <code>formatNumber</code>（BigNumber.js 的 <code>toFormat</code>）处理，避免直接使用原生浮点运算；</li>
   <li><strong>行内编辑器</strong>：<code>ag-date-picker-editor</code>、<code>ag-number-editor</code>、<code>ag-select-editor</code>，配合 <code>editable</code> 列配置使用；</li>
-  <li><strong>分页</strong>：内部只使用 ag-grid 的渲染能力，分页条由组件自己渲染；<code>paginationParams</code> 变化时通过 <code>pageChanged(current, pageSize)</code> 回传给 <code>Report</code>；</li>
-  <li><strong>行选择</strong>：当表格配置了 <code>selectTable</code> 时，<code>handleColumns</code> 会在最前面加入固定的 checkbox 选择列；</li>
-  <li><strong>其它</strong>：<code>BatchHandling</code>（批量处理弹窗）、<code>Operation</code>（操作列）等组件复用同一套列定义和表格 API。</li>
+  <li><strong>分页</strong>：关闭 ag-grid 自带分页面板，分页条由组件自己渲染；<code>paginationParams</code> 变化时通过 <code>pageChanged(current, pageSize)</code> 回传给 <code>Report</code>；</li>
+  <li><strong>行选择</strong>：配置了 <code>selectTable</code> 时，<code>handleColumns</code> 在最前面加入固定在左侧的 checkbox 选择列；</li>
+  <li><strong>其它</strong>：<code>BatchHandling</code>（批量处理弹窗）、<code>Operation</code>（操作列）等复用同一套列定义与表格 API。</li>
 </ul>
 <pre><code><span class="c">// Demo 中的表格配置</span>
 {
@@ -312,9 +366,9 @@ setDatas(requestListData);</code></pre>
   ],
 }</code></pre>
 
-<h2 id="s6">六、动作组件与嵌套页面</h2>
-<h3>6.1 RowType：判别联合定义动作</h3>
-<p><code>RowComponents</code> 用 <code>RowType</code> 联合类型定义操作栏里可以出现的动作。每个分支以 <code>type</code> 作为判别字段，并在原有组件的 Props 上 <code>Omit</code> 掉由运行时接管的字段：</p>
+<h2 id="s7">七、动作组件与嵌套页面</h2>
+<h3>7.1 RowType：判别联合定义动作</h3>
+<p><code>RowComponents</code> 用 <code>RowType</code> 联合类型描述操作栏里的动作。每个分支以 <code>type</code> 作为判别字段，并在原有组件的 Props 上 <code>Omit</code> 掉由运行时接管的字段：</p>
 <pre><code><span class="k">export type</span> RowType =
   | ({ type: <span class="s">'downloadExcel'</span>; buttonType?: ButtonType } &amp; Omit&lt;DownloadExcelProps, <span class="s">'type'</span>&gt;)
   | ({ type: <span class="s">'EffectButton'</span>; request?: (...) =&gt; Promise&lt;any&gt; | requestObjType; disabled?: ... } &amp; Omit&lt;EffectButtonProps, ...&gt;)
@@ -328,54 +382,53 @@ setDatas(requestListData);</code></pre>
   | ({ type: <span class="s">'alert'</span>; alertType?: <span class="s">'success'</span> | <span class="s">'info'</span> | <span class="s">'warning'</span> | <span class="s">'error'</span> } &amp; Omit&lt;AlertProps, <span class="s">'type'</span>&gt;)
   | ({ type: <span class="s">'Switch'</span>; dataIndex?: string; request?: ... } &amp; Omit&lt;SwitchProps, <span class="s">'value'</span> | <span class="s">'onChange'</span>&gt;);</code></pre>
 
-<h3>6.2 EffectButton</h3>
-<p><code>EffectButton</code> 封装了一个带请求的按钮。点击后置 <code>loading = true</code>，调用 <code>quickRquest(request, undefined, { dataSource, formData, polling, gridApi, parentProps })</code>，失败时只恢复 loading，成功后调用 <code>onFinish</code>。它支持 <code>confirm</code>，有确认需求时渲染为 <code>Popconfirm</code>。</p>
+<h3>7.2 EffectButton</h3>
+<p><code>EffectButton</code> 封装带请求的按钮：点击后置 <code>loading = true</code>，调用 <code>quickRquest(request, undefined, { dataSource, formData, polling, gridApi, parentProps })</code>；失败时恢复 loading，成功后调用 <code>onFinish</code>。配置 <code>confirm</code> 时渲染为 <code>Popconfirm</code>。</p>
 
-<h3>6.3 ModalButton：弹窗内的页面</h3>
-<p><code>ModalButton</code> 的生命周期：</p>
+<h3>7.3 ModalButton 生命周期</h3>
 <ol>
-  <li><code>beforeOpen(props, messageApi)</code> 校验；返回 <code>{ open: false }</code> 阻止打开；可以顺便返回新的 <code>data</code> 作为弹窗数据；</li>
+  <li><code>beforeOpen(props, messageApi)</code> 校验；返回 <code>{ open: false }</code> 阻止打开，也可以返回新的 <code>data</code> 作为弹窗数据；</li>
   <li>根据 <code>shellType</code> 打开 <code>Modal</code> 或 <code>Drawer</code>，内部渲染 <code>&lt;ReportPage page={page} dataSource={newData} ... /&gt;</code>；</li>
-  <li>点击确定：如果配置了 <code>request</code>，取 <code>pageRef.current.dataSource</code> 作为提交数据调用 <code>quickRquest</code>；成功后调用外层 <code>onFinish</code> 并关闭，失败时保持打开；</li>
+  <li>点击确定：如果配置了 <code>request</code>，取 <code>pageRef.current.dataSource</code> 作为提交数据调用 <code>quickRquest</code>；成功后调用外层 <code>onFinish</code> 并关闭，失败保持打开；</li>
   <li>没有 <code>request</code> 时，确定只关闭弹窗。</li>
 </ol>
 
-<h3>6.4 表单类动作与上传下载</h3>
+<h3>7.4 表单、上传与下载动作</h3>
 <ul>
   <li><code>ModalForm</code>：按钮 + 弹窗内嵌 <code>BetaSchemaForm</code>，支持 <code>columns</code> / <code>schemaForm</code>，提交走 <code>quickRquest</code>；</li>
   <li><code>SearchForm</code>：页面查询表单，<code>columns</code> 支持 <code>valueType</code>、<code>fieldProps</code>、<code>valueEnum</code>、<code>request</code>（远程选项）等；</li>
-  <li><code>UploadButton</code>：上传弹窗和上传流程封装在 <code>UploadButton/uploads.tsx</code>；开源版把内部登录 token 读取换成了可选的 <code>localStorage['page-runtime-token']</code>；</li>
+  <li><code>UploadButton</code>：上传弹窗与流程封装在 <code>UploadButton/uploads.tsx</code>；开源版把内部登录 token 读取替换为可选的 <code>localStorage['page-runtime-token']</code>；</li>
   <li><code>DownloadExcel</code> / <code>DropdownButton</code> / <code>BatchHandling</code>：分别封装导出表单、下拉批量动作、批量处理进度弹窗。</li>
 </ul>
 
-<h3>6.5 组件输入输出模型</h3>
-<p>在实现上，运行时使用的组件可以分成两类：</p>
-<ul>
-  <li><strong>纯展示组件</strong>：数据经 props 进入，只负责输出视图，不修改上游状态；</li>
-  <li><strong>受控输入组件</strong>：通过 <code>value</code>（或表单库的数据源）接收当前值，通过 <code>onChange</code> / <code>onFinish</code> / 表单实例向上提交修改。</li>
-</ul>
-<p>运行时负责把这两类组件接到同一份页面数据上。跨级数据读取通过 <code>parentProps</code> 数组传递；<code>StoreContext.tsx</code> 里提供了 <code>useReducer</code> + 双 Context（value / dispatch）的 <code>StoreProvider</code>、<code>useStore</code>、<code>useStoreDispatch</code>，但目前没有接入主渲染流程。</p>
+<h3>7.5 数据流现状：为什么还缺一根“水管”</h3>
+<p>第 1.2 节所说的纯展示 / 受控输入组件，在当前代码中已经按受控和非受控方式实现；但第 1.3 节所说的共享响应式数据管道还没有落到主流程里。为了让每个子节点实时读取其他任意节点的数据，当前节点间共享数据依赖三条路径：</p>
+<ol>
+  <li><strong>props 逐层传递</strong>：<code>dataSource</code>、<code>formData</code>、<code>gridApi</code> 等经 <code>Report</code> 传给子组件；跨级时通过 <code>parentProps</code> 数组由祖先一层层拼接后继续向下传；</li>
+  <li><strong>ref 调用</strong>：<code>Report</code> 暴露 <code>setFormData</code>、<code>fetchData</code>、<code>setCustomerCols</code> 等方法，父页面或 <code>ModalButton</code> 在特定时机调用它们来读取或刷新数据；</li>
+  <li><strong>回调函数</strong>：<code>onFinish</code>、<code>request</code> 函数以及 <code>node</code> 渲染函数通过闭包访问当前页面数据并发起更新。</li>
+</ol>
+<p>这组实现能够支撑当前 demo 和多数常规页面，但它意味着节点越多，配置里需要拼装的上下文和回调越多；这也正是项目要想继续演进，必须补上共享数据管道的原因。<code>StoreContext.tsx</code> 中已经写了基于 <code>useReducer</code> + 双 Context（value / dispatch）的 <code>StoreProvider</code>、<code>useStore</code>、<code>useStoreDispatch</code>，但还未接入 <code>ReportPage</code> 和 <code>Report</code>。</p>
 
-<h2 id="s7">七、类型系统与扩展点</h2>
-<p>协议的可维护性依赖 TypeScript 联合类型和交叉类型：</p>
+<h2 id="s8">八、类型系统与扩展点</h2>
 <ul>
-  <li><code>PageType.content</code> 用判别联合区分不同节点；每个分支要么直接使用组件 Props，要么用 <code>Omit</code> 去掉由运行时接管的字段；</li>
+  <li><code>PageType.content</code> 用判别联合区分节点；每个分支直接使用组件 Props，或用 <code>Omit</code> 去掉运行时接管的字段；</li>
   <li><code>TableType extends Omit&lt;AgTableProps, 'loading' | 'rowData' | 'onGridReady' | 'totalCount' | 'paginationParams' | 'pageChanged' | 'onFinish'&gt;</code>，再补充 <code>type: 'table'</code>、<code>defaultPageSize</code>、<code>dataIndex</code>、<code>title</code>；</li>
   <li><code>ModalButtonType</code> 用 <code>shellType: 'modal' | 'drawer'</code> 区分外壳，并交叉对应的 Modal / Drawer 属性；</li>
   <li><code>RowType</code>、<code>requestObjType</code>、<code>RequestOptions</code> 等类型同时充当配置文档；</li>
-  <li>格式化 token 定义为 <code>FormatType = keyof typeof formatConfigs | 'date' | 'time' | 'dateTime'</code>，新增格式只需要改 <code>formatConfigs</code>。</li>
+  <li>格式化 token 定义为 <code>FormatType = keyof typeof formatConfigs | 'date' | 'time' | 'dateTime'</code>，新增格式只需修改 <code>formatConfigs</code>。</li>
 </ul>
 <p>运行时保留的扩展点：</p>
 <ol>
   <li><code>node</code> 内容节点：直接返回 ReactNode，或接收当前 <code>dataSource</code> 的函数；</li>
-  <li>函数式 <code>request</code>：绕过配置式请求流程，自行实现请求、错误提示和返回结构；</li>
-  <li><code>RowType</code> 的 <code>ReactNode</code> 分支：可传入任意节点或接收 <code>dataSource / formData / onFinish</code> 的函数；</li>
+  <li>函数式 <code>request</code>：绕过配置式请求流程，自定义请求、错误提示与返回结构；</li>
+  <li><code>RowType</code> 的 <code>ReactNode</code> 分支：任意节点，或接收 <code>dataSource / formData / onFinish</code> 的函数；</li>
   <li><code>setRequestTransport</code>：替换底层网络实现；</li>
   <li>通过 <code>...item</code> 将未接管的属性透传给 antd / ag-grid 组件。</li>
 </ol>
-<p>这些扩展点的直接代价是配置的约束变弱：如果页面大量使用函数式请求和自定义 <code>node</code>，运行时能保证的统一行为只剩下外壳和部分数据流。</p>
+<p>扩展点保证了特殊交互可以回到 React 实现，但也削弱了页面协议的约束力。按照第 1.4 节的目标形态，函数和 <code>node</code> 更适合作为受控的扩展机制，而不应成为页面元数据后端化和可视化编辑的主要方式；当前版本尚未做这一层收敛。</p>
 
-<h2 id="s8">八、开源抽离与工程处理</h2>
+<h2 id="s9">九、开源抽离与工程处理</h2>
 <p>开源仓库 <a href="https://github.com/LiShaozheli/page-runtime">LiShaozheli/page-runtime</a> 的源代码来自内部页面引擎的 <code>src/components/PageComponent</code> 目录。抽离时做了以下处理：</p>
 <table>
   <thead><tr><th>类别</th><th>原内部版本</th><th>开源版本</th></tr></thead>
@@ -391,33 +444,33 @@ setDatas(requestListData);</code></pre>
 <p>构建和运行环境：</p>
 <ul>
   <li>React 18、TypeScript 5、Vite 5、Ant Design 5、<code>@ant-design/pro-components</code> 2.8、ag-grid 27.3、ahooks 3.7、BigNumber.js 9、lodash-es 4、dayjs 1；</li>
-  <li>Demo 在 <code>src/demo/App.tsx</code>：完全离线，使用 mock 请求函数模拟分页和筛选；表格配置了 <code>selectTable</code>、<code>EffectButton</code> 核对选中行、<code>ModalButton</code> 嵌套说明页；</li>
-  <li>仓库脚本：<code>npm run dev</code>、<code>npm run typecheck</code>、<code>npm run build</code>；</li>
-  <li>验证结果（2026-12-16）：<code>typecheck</code> 通过，Vite 构建通过；Playwright 在本地与 GitHub Pages 上验证：初始 10 行、搜索“远山”剩 5 行、重置回 10 行、弹窗打开、勾选 1 行后点击“核对选中行”提示成功，浏览器控制台无错误；</li>
-  <li>仓库 <code>gh-pages</code> 分支存放构建产物，GitHub Pages 地址为 <a href="https://lishaozheli.github.io/page-runtime/">https://lishaozheli.github.io/page-runtime/</a>。</li>
+  <li>Demo 位于 <code>src/demo/App.tsx</code>，完全离线：mock 请求函数模拟分页和筛选，表格配置了 <code>selectTable</code> 与 <code>EffectButton</code> 核对选中行，<code>ModalButton</code> 嵌套说明页；</li>
+  <li>脚本：<code>npm run dev</code>、<code>npm run typecheck</code>、<code>npm run build</code>；</li>
+  <li>验证结果（2026-12-16）：<code>typecheck</code> 通过，Vite 构建通过；Playwright 在本地与 GitHub Pages 验证：初始 10 行、搜索“远山”剩 5 行、重置回 10 行、弹窗打开、勾选 1 行点击“核对选中行”提示成功，浏览器控制台无错误；</li>
+  <li><code>gh-pages</code> 分支存放构建产物，GitHub Pages 地址为 <a href="https://lishaozheli.github.io/page-runtime/">https://lishaozheli.github.io/page-runtime/</a>。</li>
 </ul>
 
-<h2 id="s9">九、已知限制与后续规划</h2>
-<h3>9.1 已知限制</h3>
+<h2 id="s10">十、已知限制与后续规划</h2>
+<h3>10.1 已知限制</h3>
 <ol>
-  <li><strong>跨节点数据流未统一</strong>：目前依赖 <code>parentProps</code>、ref 和回调在组件间传递数据和刷新信号。页面嵌套加深时，配置和组件中会出现重复的上下文拼装与转发代码；<code>StoreContext</code> 未接入 <code>Report</code>。</li>
-  <li><strong>配置协议与业务语义耦合</strong>：<code>RowType</code> 中部分动作组件（如 <code>UploadButton</code>、<code>ModalForm</code>）带有较强业务假设；扩展新动作时往往需要同时修改 <code>RowComponents</code> 的联合类型和渲染分支。</li>
-  <li><strong>类型维护成本较高</strong>：多层交叉类型、<code>Omit</code> 与历史遗留字段（例如运行时使用 <code>type: 'form'</code>，类型定义以 <code>SearchFormPorps</code> 为准）会增加阅读和升级成本。</li>
-  <li><strong>测试覆盖不足</strong>：当前只做了构建、类型检查和一次 Playwright 端到端脚本验证，没有成体系的单元测试与回归用例。</li>
-  <li><strong>版本状态</strong>：当前 0.1.0 为实验性抽离版本，API 可能调整，尚不适合直接用于生产。</li>
+  <li><strong>跨节点数据管道未实现</strong>：当前依赖 <code>parentProps</code>、ref 和回调在节点间传递和刷新数据。页面结构加深时，重复拼装上下文与转发代码会增加；<code>StoreContext</code> 尚未接入主流程，这是与第 1.3 节目标差距最大的一项；</li>
+  <li><strong>动作与页面协议未完全可序列化</strong>：<code>node</code> 渲染函数、函数式 <code>request</code>、<code>ReactNode</code> 行内容以及 <code>beforeOpen</code> 等函数覆盖了部分场景，但它们不能直接存入后端作为 UI 元数据；要实现第 1.4 节的目标形态，需要把常用动作抽成 JSON 可表达的描述，函数收敛为受控扩展点；</li>
+  <li><strong>部分动作组件带有业务假设</strong>：如 <code>UploadButton</code>、<code>ModalForm</code> 的参数设计和内部流程偏具体业务，扩展新动作时需要同时修改 <code>RowComponents</code> 的联合类型和渲染分支；</li>
+  <li><strong>类型维护成本较高</strong>：多层交叉类型、<code>Omit</code> 与历史遗留字段（例如运行时使用 <code>type: 'form'</code>，类型定义以 <code>SearchFormPorps</code> 为准）会增加阅读与升级成本；</li>
+  <li><strong>测试与版本状态</strong>：目前只完成类型检查、构建和一次 Playwright 端到端验证，没有成体系的单元测试与回归用例；当前 0.1.0 为实验性抽离版本，API 可能调整，不适合直接用于生产。</li>
 </ol>
 
-<h3>9.2 后续规划</h3>
+<h3>10.2 后续规划</h3>
 <ol>
-  <li><strong>页面级数据 store</strong>：为 <code>ReportPage</code> 增加 React Context + 外部 store，节点通过 selector 订阅、通过 action 修改；用 store 替代大部分 <code>parentProps</code> 手动透传，保留 ref 作为与第三方组件（如 ag-grid）的互操作边界；</li>
-  <li><strong>可序列化动作模型</strong>：把常用交互（<code>set</code>、<code>request</code>、<code>validate</code>、<code>openModal</code>、<code>refresh</code>）抽成 JSON 可表达的动作描述，函数仅作为扩展点；</li>
-  <li><strong>Schema 校验与 AI 配置生成</strong>：为页面协议输出 JSON Schema，AI 生成页面配置后先做 schema 校验再渲染，配合截图或 DOM 断言验收；</li>
-  <li><strong>测试与文档</strong>：补充 Vitest 单元测试（QuickRequest、Report 取数 / 分页 / 轮询、handleColumns）、Playwright 交互用例，以及每个支持节点的配置文档；</li>
-  <li><strong>包拆分</strong>：按依赖拆为 <code>@page-runtime/core</code>、<code>@page-runtime/ag-grid</code>、<code>@page-runtime/pro-form</code> 等包，减少不使用 ag-grid 或 ProComponents 时的安装体积。</li>
+  <li><strong>页面级响应式 store</strong>：为 <code>ReportPage</code> 增加 React Context + 外部 store，节点通过 selector 订阅数据切片、通过 action 修改；替代大部分 <code>parentProps</code> 手动透传，保留 ref 作为与第三方组件（如 ag-grid）的互操作边界；</li>
+  <li><strong>可序列化动作模型</strong>：把常用交互（<code>set</code>、<code>request</code>、<code>validate</code>、<code>openModal</code>、<code>refresh</code>）抽成 JSON 可表达的动作描述，统一由运行时执行；</li>
+  <li><strong>元数据服务化与可视化编辑</strong>：页面 schema、组件注册表、动作表、数据绑定路径由后端存储和下发；前端保留运行时与组件库；提供一个可视化编辑器用于生成、修改 schema，并做版本与权限管理；</li>
+  <li><strong>Schema 校验与 AI 生成</strong>：为页面协议补充 JSON Schema，AI 生成或修改页面配置后先做校验再渲染，配合截图或 DOM 断言验收；这要求先完成第 1、2 项的协议收敛；</li>
+  <li><strong>测试、文档与包拆分</strong>：补充 Vitest 单元测试（QuickRequest、Report 取数 / 分页 / 轮询、handleColumns）与 Playwright 交互用例；按依赖拆为 <code>@page-runtime/core</code>、<code>@page-runtime/ag-grid</code>、<code>@page-runtime/pro-form</code> 等包。</li>
 </ol>
 
 <hr>
-<p>小结：PageRuntime 的核心是一份类型化的页面协议和一层运行时。页面配置负责描述结构与动作，运行时负责请求、分页、表格、弹窗与状态同步。它目前适合作为中后台 CRUD 页面配置化的参考实现，离生产可用的通用低代码框架还有距离，后续工作集中在统一数据流、减少宿主与业务耦合、补测试和类型收敛上。</p>
+<p>总结：PageRuntime 的核心思想是用数据描述页面、组件和交互，让视图由数据派生，并用统一的运行时处理请求、表格、动作与状态。当前 0.1.0 实现了页面协议、请求层、AgTable、动作组件和嵌套页面渲染；共享响应式数据管道、可序列化动作、后端元数据和可视化编辑属于目标架构，尚未落地。这份代码记录的是从前者走向后者的一次中间实践，后续工作会围绕这些差距展开。</p>
 
 <div class="end-links">
   <a href="https://lishaozheli.github.io/page-runtime/" target="_blank" rel="noopener">在线 Demo ↗</a>
