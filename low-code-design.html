@@ -130,8 +130,10 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
   <li>弹窗内的表单提交后需要刷新外层的列表；</li>
   <li>多层 <code>GridLayout</code> 或嵌套页面里的组件可能需要读取祖先页面上的表单值、表格 API 或数据。</li>
 </ul>
-<p>如果只靠逐层传递 props，这些跨节点依赖会让中间层组件被迫携带与自己无关的参数；如果每个节点都自己维护一份局部状态，又需要大量额外的同步代码，才能让其他节点实时读到同一份数据。项目早期确实为了让每个子节点读到其他节点的最新数据，写了重复的 props / <code>parentProps</code> / ref / 回调转发代码。现在页面级共享数据层已经接入 <code>ReportPage</code> / <code>Report</code> / <code>RowComponents</code>：<code>ReportPage</code> 创建 store 并通过 Context 注入，节点用 selector 订阅、用 action 修改；旧的 <code>parentProps</code> / ref 兼容层已经移除，嵌套页面各自持有独立 store，跨页面数据通过显式 props / <code>dataSource</code>、各自请求和回调协作。</p>
-<p>这套引擎采用的数据模型是：<strong>在 UI 树之外维护一个共享响应式数据层（Shared Reactive Data Layer）</strong>。每个节点都通过统一接口读写该数据层：读取自己需要的数据，并通过受控的方式修改数据；数据变化后，依赖它的节点自动更新。共享响应式数据层在实现上对应一个页面级 store（状态仓库），当前版本基于 Zustand 5 的 vanilla store 实现，React 侧用 Zustand 的 <code>useStore</code> / <code>useShallow</code> 订阅，Context 只负责把当前页面的 store 实例传下去：</p>
+<p>早期采用的是顺着 UI 树逐层传递的方式：页面状态归页面或内容容器节点所有，子节点通过 props 读取当前数据；跨层级时把 <code>formData</code>、<code>gridApi</code>、<code>dataSource</code> 等装进 <code>parentProps</code> 数组继续向下传；需要触发祖先或兄弟节点的动作时，用 ref 调用方法，完成后再通过 <code>onFinish</code> 等回调向上通知。这个选择在当时有它的好处：状态在哪个节点、由谁负责一目了然；数据沿树向下流动，依赖关系基本就是组件层级，读代码时不用跳到另一个全局对象；组件在需要时可以单独渲染和测试，也不存在跨页面串状态的问题；同时不需要引入额外状态库，对层级浅、共享数据少的页面来说这是最直接、启动成本最低的写法。</p>
+<p>困难是在页面变复杂后逐渐出现的，而不是一开始就错。一旦出现“查询表单影响表格请求、表格选中行被操作栏按钮读取、弹窗提交后刷新外层列表、嵌套页面读取祖先的表格 API”这类跨节点依赖，中间层组件就必须携带与自己无关的 props；<code>parentProps</code> 会变成一个不断变长、缺少清晰类型与生命周期的上下文袋，每新增一个依赖都要改多层拼装；ref 和回调通过闭包连接状态，刷新时机与调用顺序分散在多个组件里；读状态和写状态没有唯一真相，排查一次交互要沿 UI 树追踪多跳；新增组件除了实现 UI 与业务逻辑，还要理解整条数据传递链并补样板代码，测试也要模拟大量上下文。页面层级越深、跨节点关系越多，这些成本越高。</p>
+<p>所以后来把跨节点的共享状态从 UI 树里抽出来，做成独立于组件层级的<strong>页面级共享响应式数据层（Shared Reactive Data Layer）</strong>：状态由页面运行时统一持有，节点按 selector 读取自己需要的切片，通过 action 写回，数据变化由订阅机制通知依赖节点。这样中间层不再负责搬运数据，数据源、更新路径和生命周期集中到一处；同时把共享范围限制在单个 <code>ReportPage</code> 内，避免一个全局单例把所有页面耦合在一起；嵌套页面各自持有独立 store，跨页面只通过显式接口协作。代价是多了 store 这一层抽象，因此只把真正需要跨节点共享的页面运行时状态放进去，纯局部的展示状态仍留在组件内部。</p>
+<p>落到当前实现，数据访问模型是：<code>ReportPage</code> 创建基于 Zustand 5 vanilla store 的页面级 <code>PageStore</code>，通过 Context 只把当前页面的 store 实例注入内容树；节点用 <code>usePageStore(selector)</code> 订阅（React 侧使用 Zustand 的 <code>useStore</code> / <code>useShallow</code>），用 action 更新：</p>
 <ul>
   <li><strong>读</strong>：节点通过 selector 或数据路径订阅自己用到的数据切片，数据变化时只更新依赖它的节点；</li>
   <li><strong>写</strong>：节点不直接修改共享对象，而是调用 store 暴露的更新方法（<code>setDataSource</code>、<code>setPagination</code>、<code>setSearchFormData</code> 等，或 <code>setState</code>）；统一的权限与日志机制留给宿主或后续扩展；</li>
@@ -155,7 +157,7 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
 <h3>1.5 适用范围、扩展方式与当前限制</h3>
 <p>虽然这套引擎最初是为“查询表单 + 表格 + 操作”的 CRUD 页面写的，但抽象出的模型不限于 CRUD：任何页面都可以看成由组件按规则组合成的 UI 树，页面状态和用户交互都可以用数据及其变化描述。CRUD 页面只是第一套完整的组件实现。沿用同样的页面协议和组件思想，替换或扩充组件集合（例如图表、指标卡片、看板、复杂详情、流程表单等），就可以构建其他类型的页面。这是我的设计判断和后续方向，当前开源仓库只包含 CRUD 相关的组件实现。</p>
 <p>当现有能力覆盖不到时，扩展方式是按照规则增加相应组件，而不是修改页面协议的核心：实现组件与 Props 类型，把它接入内容节点或动作联合类型的渲染分支，再复用运行时提供的请求、表单实例、表格 API 和 ref 上下文。这套引擎的可扩展性来自页面结构的递归性和动作、内容节点的可组合性。</p>
-<p>数据流仍是扩展新组件时最需要理解的部分，但默认路径已经改变：公共的页面级 store 落地后，新组件可以在内部用 <code>usePageStore(selector)</code> 订阅所需数据、用 <code>usePageStoreActions()</code> 修改数据，不必由父级为它逐层拼装整条数据链。组件本身的 UI 和业务逻辑仍然要写，但不再负责大部分节点之间的数据搬运；旧的 <code>parentProps</code> / ref 兼容层已经移除，嵌套页面与父页面之间通过显式 props / <code>dataSource</code>、各自请求和 <code>onFinish</code> 等回调协作。</p>
+<p>扩展新组件时，数据接入直接使用 <code>usePageStore(selector)</code> 订阅当前页面需要的数据切片，用 <code>usePageStoreActions()</code> 修改状态，不需要在父级为它逐层拼装参数；组件本身的 UI 和业务逻辑仍然要写，但不再负责节点之间的数据搬运。嵌套页面各自持有独立 store：子页面通过显式 props / <code>dataSource</code> 接收外层数据，或者自己发起请求；需要通知父页面刷新时使用 <code>onFinish</code> 等显式回调，不隐式读写对方的 store。</p>
 
 <h2 id="s2">二、当前版本的范围</h2>
 <p>PageRuntime 0.2.0 是从 2021–2025 年间一套内部页面引擎（PageComponent / ReportPage）中抽出的通用内核。它当前覆盖的范围：</p>
@@ -168,7 +170,7 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
     <tr><td>表格层</td><td><code>AgTable</code> 对 ag-grid 27 封装：列加工、命名格式化、编辑器、分页、行选择、批量操作入口</td></tr>
     <tr><td>动作组件</td><td><code>EffectButton</code>、<code>ModalButton</code>、<code>ModalForm</code>、<code>UploadButton</code>、<code>DownloadExcel</code>、<code>DropdownButton</code>、<code>BatchHandling</code> 等</td></tr>
     <tr><td>类型定义</td><td>页面、表格、请求、动作、弹窗参数的 TypeScript 类型</td></tr>
-    <tr><td>页面级共享 Store</td><td>基于 Zustand 5 vanilla <code>createStore</code> 的 <code>createPageStore</code> + <code>PageStoreProvider</code> + Zustand <code>useStore</code> / <code>useShallow</code> 驱动的 <code>usePageStore(selector)</code> / <code>usePageStoreActions()</code>；<code>ReportPage</code> 创建并注入，<code>Report</code> / <code>RowComponents</code> 读写页面数据，嵌套页面各自独立 store；已移除旧 <code>StoreProvider</code> / <code>parentProps</code> / <code>gridLayoutApi</code> 兼容层；demo 含无 props 的 <code>LedgerStoreStatus</code> 消费者</td></tr>
+    <tr><td>页面级共享 Store</td><td>基于 Zustand 5 vanilla <code>createStore</code> 的 <code>createPageStore</code> + <code>PageStoreProvider</code> + Zustand <code>useStore</code> / <code>useShallow</code> 驱动的 <code>usePageStore(selector)</code> / <code>usePageStoreActions()</code>；<code>ReportPage</code> 创建并注入，<code>Report</code> / <code>RowComponents</code> 读写页面数据，嵌套页面各自独立 store；demo 含无 props 的 <code>LedgerStoreStatus</code> 消费者</td></tr>
     <tr><td>校验与测试</td><td><code>validatePageConfig(config, { serializableOnly })</code> + Draft 2020-12 JSON Schema；Vitest 28 个单测 + Playwright Demo / Editor e2e（查询 / 重置、嵌套弹窗、概览、新建台账、Store 状态同步、编辑器结构树 / 属性编辑 / 预览 / 非法 JSON）</td></tr>
     <tr><td>配置式编辑器 MVP</td><td><code>src/editor/</code>，入口 <code>?mode=editor</code>：递归结构树 + 属性表单 + 实时预览（本地 mock transport）+ 可序列化校验 + 整页 / 单节点 JSON 编辑与导入导出；不含画布拖拽、撤销重做、后端保存</td></tr>
     <tr><td>可运行示例</td><td>Vite demo：mock 请求、查询/重置、分页、行选择、异步按钮、嵌套弹窗页面</td></tr>
@@ -187,7 +189,7 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
   </tbody>
 </table>
 <p>手写版多出的代码集中在分页与 loading 状态、查询 / 重置 / 翻页处理函数、选中行同步、弹窗开关、表格列渲染与格式化；配置版把这些交给 <code>ReportPage</code> / <code>Report</code> / <code>AgTable</code> / <code>RowComponents</code>，自己只描述字段、按钮和列。测量命令为 <code>node bench/measure.mjs</code>。</p>
-<div class="callout"><b>对比口径与边界</b><p>上表只统计页面级代码，不含运行时内核：<code>src/components/PageComponent</code> 共 32 个 <code>.ts/.tsx</code> 文件、约 4,997 行（未去空行和注释，含新增的 <code>validation.ts</code>、重写后的 <code>StoreContext.tsx</code>；已删除旧兼容层），这是一次性投入，接入的页面越多，分摊越薄；单个页面若把内核也算进去，总代码量不一定更少。<code>mock.ts</code>、样式、构建配置和第三方库同样未计入。手写版用 antd Table，配置版用 ag-grid 封装 AgTable，比较的是页面作者需要维护的代码量。这个示例只代表这一组功能，不能直接外推为所有页面的平均节省比例。</p></div>
+<div class="callout"><b>对比口径与边界</b><p>上表只统计页面级代码，不含运行时内核：<code>src/components/PageComponent</code> 共 32 个 <code>.ts/.tsx</code> 文件、约 4,997 行（未去空行和注释，含 <code>validation.ts</code> 与 <code>StoreContext.tsx</code>），这是一次性投入，接入的页面越多，分摊越薄；单个页面若把内核也算进去，总代码量不一定更少。<code>mock.ts</code>、样式、构建配置和第三方库同样未计入。手写版用 antd Table，配置版用 ag-grid 封装 AgTable，比较的是页面作者需要维护的代码量。这个示例只代表这一组功能，不能直接外推为所有页面的平均节省比例。</p></div>
 
 <h3>2.2 复杂页面实例：内部交易系统的限额配置页</h3>
 <p>再看一个真实复杂页面。内部交易系统的主工程里有一个风控限额配置页，功能包括：4 个多选 / 树选择查询条件；一张含 9 个业务列和 1 个操作列的分页表格（单元格里包含数组转显示文本、日期格式化、编辑与删除操作）；新增、编辑、删除流程；弹窗表单包含 13 个字段（必填下拉、多选、树选择、单选、两个开关、多个数值阈值、只读联动字段和多行文本），并带有“按预警线重算预警上下限”的联动。原实现分散在页面目录的 <code>index.tsx</code>（状态、处理函数、弹窗 JSX、新增 / 编辑 / 删除逻辑）和 <code>constants.tsx</code>（查询项与表格列定义）两个文件中。</p>
@@ -295,7 +297,7 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
     ],
   },
 }</code></pre>
-<p><code>PageType.dataIndex</code> 用于从外部 <code>dataSource</code> 切片：配置了 <code>dataIndex</code> 时取 <code>dataSource[dataIndex]</code>，取不到时退回整个 <code>dataSource</code>。<code>GridLayout</code> 渲染每个栅格子页面时，把外层 <code>dataSource</code> 作为 props 传给嵌套的 <code>ReportPage</code>；嵌套页面各自创建页面级 store，不再合并或透传 <code>parentProps</code> 数组。</p>
+<p><code>PageType.dataIndex</code> 用于从外部 <code>dataSource</code> 切片：配置了 <code>dataIndex</code> 时取 <code>dataSource[dataIndex]</code>，取不到时退回整个 <code>dataSource</code>。<code>GridLayout</code> 渲染每个栅格子页面时，把外层 <code>dataSource</code> 作为 props 传给嵌套的 <code>ReportPage</code>；嵌套页面各自创建页面级 store，内层组件只读取内层 store，跨页面协作通过显式 props、<code>dataSource</code> 或回调完成。</p>
 
 <h2 id="s5">五、请求与数据流</h2>
 <h3>5.1 请求类型：函数与配置对象</h3>
@@ -386,7 +388,7 @@ actions.setDatas(requestListData);</code></pre>
     <tr><td><code>polling</code></td><td>轮询句柄（data / run / cancel）</td></tr>
   </tbody>
 </table>
-<p><code>ReportPage</code> 的 ref 在 <code>Report</code> 的基础上增加了 <code>setTabKey</code>，支持从外部切换当前 Tab。ref 仅保留为与 ag-grid、表单实例等第三方组件的命令式互操作边界；页面内状态以 store 为准，旧的 <code>parentProps</code> 透传已移除。</p>
+<p><code>ReportPage</code> 的 ref 在 <code>Report</code> 的基础上增加了 <code>setTabKey</code>，支持从外部切换当前 Tab。ref 用作与 ag-grid、表单实例等第三方组件的命令式互操作边界；页面内的共享状态以 store 为准，节点通过 hooks 订阅和更新。</p>
 
 <h2 id="s6">六、表格层 AgTable</h2>
 <p><code>AgTable</code> 对 ag-grid 27 做封装，核心逻辑在 <code>AgTable/index.tsx</code> 和 <code>AgTable/utils.tsx</code>：</p>
@@ -448,13 +450,13 @@ actions.setDatas(requestListData);</code></pre>
   <li><code>DownloadExcel</code> / <code>DropdownButton</code> / <code>BatchHandling</code>：分别封装导出表单、下拉批量动作、批量处理进度弹窗。</li>
 </ul>
 
-<h3>7.5 页面级共享 Store：从雏形到主流程</h3>
-<p>第 1.2 节所说的纯展示 / 受控输入组件，在当前代码中已经按受控和非受控方式实现；第 1.3 节所说的共享响应式数据层也已经接入主流程，并且不再保留旧的上下文透传兼容层。当前页面内的共享数据只走 Store 主路径：</p>
+<h3>7.5 页面级共享 Store</h3>
+<p>第 1.2 节所说的纯展示 / 受控输入组件，在当前代码中按受控和非受控方式实现；第 1.3 节所说的共享响应式数据层由页面级 Store 提供。页面内的共享数据统一走这一条路径：</p>
 <ol>
-  <li><strong>页面级 Store 主路径</strong>：<code>ReportPage</code> 在挂载时创建 <code>createPageStore({ activeTabKey: '0' })</code>，并通过 <code>PageStoreProvider</code> 注入整棵内容树。store 保存 <code>loading</code>、<code>dataSource</code>、<code>datas</code>、<code>totalCount</code>、<code>paginationParams</code>、<code>searchFormData</code>、<code>gridApi</code>、<code>polling</code>、<code>formRef</code> 与 <code>activeTabKey</code>；<code>actions</code> 提供 <code>setState</code>、<code>resetPageData</code>、<code>setLoading</code>、<code>setDataSource</code>、<code>setDatas</code>、<code>setTotalCount</code>、<code>setPagination</code>、<code>setSearchFormData</code>、<code>setGridApi</code>、<code>setPolling</code> 等方法，底层是 Zustand 5 的 vanilla <code>createStore</code>（不依赖 React）；<code>StoreContext.tsx</code> 在其上包装 <code>getState</code> / <code>subscribe</code> / <code>actions</code>，业务层仍然只看到 <code>createPageStore()</code> 与 <code>PageStoreProvider</code>。</li>
-  <li><strong>节点按 selector 订阅</strong>：<code>usePageStore(selector)</code> 内部通过 Zustand 的 <code>useStore</code> + <code>useShallow</code> 订阅，对象 selector 自动做浅比较以保持快照稳定；<code>useOptionalPageStoreSelector</code> 允许组件在没有 Provider 时独立使用。demo 新增了不带任何 props 的 <code>LedgerStoreStatus</code>，只通过 selector 读取 <code>loading</code>、<code>totalCount</code>、<code>paginationParams</code> 和 <code>searchFormData.keyword</code>，随查询、重置、新建台账实时更新，不再经过 <code>parentProps</code> 或组件 ref。</li>
+  <li><strong>页面级 Store</strong>：<code>ReportPage</code> 在挂载时创建 <code>createPageStore({ activeTabKey: '0' })</code>，并通过 <code>PageStoreProvider</code> 注入整棵内容树。store 保存 <code>loading</code>、<code>dataSource</code>、<code>datas</code>、<code>totalCount</code>、<code>paginationParams</code>、<code>searchFormData</code>、<code>gridApi</code>、<code>polling</code>、<code>formRef</code> 与 <code>activeTabKey</code>；<code>actions</code> 提供 <code>setState</code>、<code>resetPageData</code>、<code>setLoading</code>、<code>setDataSource</code>、<code>setDatas</code>、<code>setTotalCount</code>、<code>setPagination</code>、<code>setSearchFormData</code>、<code>setGridApi</code>、<code>setPolling</code> 等方法，底层是 Zustand 5 的 vanilla <code>createStore</code>（不依赖 React）；<code>StoreContext.tsx</code> 在其上包装 <code>getState</code> / <code>subscribe</code> / <code>actions</code>，业务层使用 <code>createPageStore()</code> 与 <code>PageStoreProvider</code>。</li>
+  <li><strong>节点按 selector 订阅</strong>：<code>usePageStore(selector)</code> 内部通过 Zustand 的 <code>useStore</code> + <code>useShallow</code> 订阅，对象 selector 自动做浅比较以保持快照稳定；<code>useOptionalPageStoreSelector</code> 允许组件在没有 Provider 时独立使用。demo 中的 <code>LedgerStoreStatus</code> 不带任何 props，只通过 selector 读取 <code>loading</code>、<code>totalCount</code>、<code>paginationParams</code> 和 <code>searchFormData.keyword</code>，随查询、重置、新建台账实时更新，父级不需要转传参数。</li>
   <li><strong>Report 与动作行接入 Store</strong>：<code>Report</code> 用 <code>usePageStore(state =&gt; state)</code> 读取页面数据、用 <code>usePageStoreActions()</code> 写回，分页、loading、查询条件、<code>gridApi</code>、<code>polling</code> 以 store 为准；<code>RowComponents</code> 在未显式传入 props 时从最近的 store 读取 <code>dataSource</code>、<code>formData</code>（分页 + 查询条件）、<code>gridApi</code>、<code>polling</code>、<code>datas</code>，显式 props 仍然优先，组件可以单独使用。切换 Tab 时 <code>ReportPage</code> 会调用 <code>resetPageData</code> 清理上一页的请求数据并保留新的 <code>activeTabKey</code>。</li>
-  <li><strong>旧兼容层已移除，嵌套页面各自独立</strong>：<code>GridLayout</code>、<code>ModalButton</code> 里嵌套的 <code>ReportPage</code> 会各自创建页面级 store，内层 <code>usePageStore</code> 读取的是内层 store，不会隐式读写外层；跨页面数据通过显式 props / <code>dataSource</code>、各自请求和 <code>onFinish</code> 等回调协作。旧的 <code>StoreProvider</code> / <code>useStore</code> / <code>useStoreDispatch</code> 导出、<code>ParentPropsType</code> / <code>parentProps</code> 与 <code>gridLayoutApi</code> 透传都已从代码中删除。</li>
+  <li><strong>嵌套页面各自独立</strong>：<code>GridLayout</code>、<code>ModalButton</code> 里嵌套的 <code>ReportPage</code> 会各自创建页面级 store，内层 <code>usePageStore</code> 读取的是内层 store，不会隐式读写外层；跨页面数据通过显式 props / <code>dataSource</code>、各自请求和 <code>onFinish</code> 等回调协作。</li>
 </ol>
 <p>这样新增一个需要读取查询条件、在提交后刷新表格的组件时，可以直接在组件内部通过 hooks 订阅所需数据、调用 <code>fetchData</code> 或更新 store，不必在父级为它增加参数；节点之间也不需要互相持有引用。仍要承认现在的边界：嵌套页面各自持有独立 store，不会隐式共享外层页面状态，跨页面数据必须显式传递；<code>Report</code> 也仍同时承担取数、分页、轮询、查询表单、表格上下文和内容分发，后续还可以继续拆分 <code>Report</code> 的编排职责。</p>
 
@@ -480,7 +482,7 @@ actions.setDatas(requestListData);</code></pre>
   <li>通过 <code>...item</code> 将未接管的属性透传给 antd / ag-grid 组件。</li>
 </ol>
 <p>扩展点保证了特殊交互可以回到 React 实现，但也削弱了页面协议的约束力。按照第 1.4 节的目标形态，函数和 <code>node</code> 更适合作为受控的扩展机制，而不应成为页面元数据后端化和可视化编辑的主要方式。当前版本已经提供可序列化子集的结构校验（<code>validatePageConfig(config, { serializableOnly: true })</code>）和配套 JSON Schema，但函数式请求、<code>node</code>、<code>ReactNode</code> 行内容和 <code>beforeOpen</code> 仍留在代码内联协议中，完整的动作编排模型尚未收敛成统一的 JSON 描述。</p>
-<p>以新增一个动作组件为例，当前的接入步骤是：实现组件本体与 Props；在 <code>RowType</code> 联合类型中加入新分支（内容节点则在 <code>PageType.content</code> 中加入分支）；在 <code>RowComponents</code> 或 <code>Report</code> 的分发分支中渲染该组件；最后按需接入页面数据。前三步属于组件声明与注册；第四步在页面级 store 落地后优先使用 <code>usePageStore</code> / <code>usePageStoreActions</code> 订阅和更新，不再经过 <code>parentProps</code> 数组透传。动作组件仍可接收显式的 <code>request</code>、<code>gridApi</code>、<code>formRef</code>、<code>onFinish</code> 等运行时参数，用于与表单、表格和父级刷新协作，但旧的兼容层已不存在。</p>
+<p>以新增一个动作组件为例，当前的接入步骤是：实现组件本体与 Props；在 <code>RowType</code> 联合类型中加入新分支（内容节点则在 <code>PageType.content</code> 中加入分支）；在 <code>RowComponents</code> 或 <code>Report</code> 的分发分支中渲染该组件；最后按需接入页面数据。前三步属于组件声明与注册；第四步的数据接入直接使用 <code>usePageStore</code> / <code>usePageStoreActions</code> 订阅当前页面状态并写回。动作组件需要与表单、表格或父级刷新协作时，通过显式的 <code>request</code>、<code>gridApi</code>、<code>formRef</code>、<code>onFinish</code> 等运行时参数或回调接入。</p>
 
 <h2 id="s9">九、工程实现与代码组成</h2>
 <p>PageRuntime 是一个可以独立运行的 React 18 + Vite 5 + TypeScript 5 项目。运行时源码位于 <code>src/components/PageComponent</code>，按职责分目录：</p>
@@ -493,7 +495,7 @@ actions.setDatas(requestListData);</code></pre>
     <tr><td>表格</td><td><code>AgTable/index.tsx</code>、<code>utils.tsx</code>、<code>typing.d.ts</code>、三个编辑器、<code>index.module.less</code></td><td>ag-grid 27 封装、列加工、命名格式化、日期 / 数字 / 下拉编辑器、分页条同步、行选择</td></tr>
     <tr><td>行内动作</td><td><code>RowComponents/index.tsx</code> 与 <code>EffectButton</code>、<code>ModalButton</code>、<code>ModalForm</code>、<code>UploadButton</code>、<code>DownloadExcel</code>、<code>DropdownButton</code>、<code>BatchHandling</code>、<code>Operation</code></td><td>按 <code>RowType</code> 分发动作；各动作自己管理请求、loading、弹窗 / 抽屉开关、提交与刷新</td></tr>
     <tr><td>布局容器</td><td><code>GridLayout</code>、<code>NewCollapse</code>、<code>ModalButton</code>（Modal / Drawer 外壳）</td><td>提供嵌套容器的展示结构，内部继续渲染 <code>ReportPage</code></td></tr>
-    <tr><td>页面级 Store</td><td><code>StoreContext.tsx</code></td><td>Zustand 5 vanilla <code>createStore</code>（包装为 <code>getState / getInitialState / subscribe / actions</code>）、<code>PageStoreProvider</code>、Zustand <code>useStore</code> + <code>useShallow</code> 驱动的 <code>usePageStore(selector)</code>、<code>useOptionalPageStoreSelector</code>、<code>usePageStoreActions</code>；旧 <code>StoreProvider</code> / <code>useStore</code> / <code>useStoreDispatch</code> 已移除</td></tr>
+    <tr><td>页面级 Store</td><td><code>StoreContext.tsx</code></td><td>Zustand 5 vanilla <code>createStore</code>（包装为 <code>getState / getInitialState / subscribe / actions</code>）、<code>PageStoreProvider</code>、Zustand <code>useStore</code> + <code>useShallow</code> 驱动的 <code>usePageStore(selector)</code>、<code>useOptionalPageStoreSelector</code>、<code>usePageStoreActions</code>、<code>usePageStoreApi</code></td></tr>
     <tr><td>配置式编辑器 MVP</td><td><code>src/editor/EditorApp.tsx</code>、<code>PropertyPanel.tsx</code>、<code>tree.ts</code>、<code>paths.ts</code>、<code>sampleConfig.ts</code>、<code>editor.css</code></td><td>递归结构树、属性表单、本地 mock transport 实时预览、可序列化校验、整页 / 节点 JSON 编辑与导入导出；入口 <code>?mode=editor</code>；不含画布拖拽、撤销重做、后端保存</td></tr>
     <tr><td>校验与 Schema</td><td><code>validation.ts</code>、<code>schema/page-runtime.schema.json</code></td><td>PageModel 结构校验、<code>serializableOnly</code> 可序列化校验、<code>PageConfigValidationError</code> 与 Draft 2020-12 JSON Schema</td></tr>
     <tr><td>测试</td><td><code>tests/quick-request.test.ts</code>、<code>store.test.tsx</code>、<code>validation.test.ts</code>、<code>editor.test.ts</code>、<code>demo.e2e.mjs</code>、<code>editor.e2e.mjs</code></td><td>Vitest 单测覆盖请求双通道 / Store / 校验 / 编辑器辅助；Playwright e2e 覆盖 Demo 交互、Store 状态同步与 Editor MVP 全流程</td></tr>
@@ -552,9 +554,9 @@ actions.setDatas(requestListData);</code></pre>
 </ul>
 <h3>12.2 主要问题</h3>
 <ol>
-  <li><strong>数据流已进入 Store 主路径，但嵌套隔离与职责集中仍在。</strong>页面级 store 已接入 <code>ReportPage</code> / <code>Report</code> / <code>RowComponents</code>，旧的 <code>StoreProvider</code> / <code>parentProps</code> / <code>gridLayoutApi</code> 兼容层已移除；但 <code>GridLayout</code> / <code>ModalButton</code> 里嵌套的页面各自持有独立 store，不会隐式读写外层，跨页面数据需要显式 props / <code>dataSource</code>、各自请求与 <code>onFinish</code> 等回调；<code>Report</code> 同时承担取数、分页、轮询、查询表单、表格上下文、ref API、内容分发以及 store 同步，职责仍然偏重。页面配置之所以短，一部分是因为这些复杂度被放进了运行时；运行时本身的清晰度需要配得上这种集中。</li>
+  <li><strong>数据流统一到页面级 Store，但嵌套隔离与职责集中仍在。</strong>页面级 store 已接入 <code>ReportPage</code> / <code>Report</code> / <code>RowComponents</code>；但 <code>GridLayout</code> / <code>ModalButton</code> 里嵌套的页面各自持有独立 store，不会隐式读写外层，跨页面数据需要显式 props / <code>dataSource</code>、各自请求与 <code>onFinish</code> 等回调；<code>Report</code> 同时承担取数、分页、轮询、查询表单、表格上下文、ref API、内容分发以及 store 同步，职责仍然偏重。页面配置之所以短，一部分是因为这些复杂度被放进了运行时；运行时本身的清晰度需要配得上这种集中。</li>
   <li><strong>少数文件偏大，边界还可以更清楚。</strong><code>AgTable/index.tsx</code> 约 500 行、<code>UploadButton/uploads.tsx</code> 约 430 行、<code>RowComponents/index.tsx</code> 与 <code>Report</code> 各约 350 行；它们包含多个可独立拆分的职责（列加工 / 分页 / 编辑 / 选择、上传步骤、动作分发、数据编排）。小项目阶段这不是致命问题，但继续迭代时会成为阅读和修改的成本。</li>
-  <li><strong>类型约束在配置层强、运行时内部弱。</strong>源码里仍有大量 <code>any</code>（包含 <code>Record&lt;string, any&gt;</code> 这类常规写法），内部实现也仍存在历史类型与拼写遗留；虽然运行时配置层有判别联合和校验器，内核自身大量使用 <code>any</code> 意味着类型声明对使用者的帮助大于对内核自身的保护。</li>
+  <li><strong>类型约束在配置层强、运行时内部弱。</strong>源码里仍有大量 <code>any</code>（包含 <code>Record&lt;string, any&gt;</code> 这类常规写法），内部实现也存在一些类型与拼写不一致；虽然运行时配置层有判别联合和校验器，内核自身大量使用 <code>any</code> 意味着类型声明对使用者的帮助大于对内核自身的保护。</li>
   <li><strong>协议的可序列化已有子集校验，但整体仍未收口。</strong><code>validatePageConfig(config, { serializableOnly: true })</code> 和 <code>schema/page-runtime.schema.json</code> 已覆盖常用 JSON 子集，但 <code>node</code>、函数式 <code>request</code>、<code>ReactNode</code> 行内容、<code>beforeOpen</code> 仍让一部分页面协议与前端代码绑定；schema 版本迁移、物料注册 / 版本管理和完整的动作编排模型还未实现。当前它更准确地说是“嵌入 React 项目的声明式页面运行时 SDK”，还不是完整低代码平台。</li>
   <li><strong>测试有基础覆盖，但离体系化仍有距离。</strong>现在有 28 个 Vitest 单测（请求双通道、Store、校验器、编辑器辅助）和 Playwright Demo + Editor e2e（含本地与线上），但轮询、AgTable 编辑器 / 列操作、上传下载、批量处理和更多异常路径还缺系统回归用例；运行时一旦出 bug 会影响全部页面。Node 已通过 Volta 升到 22.22.2，工具链已升到 Vite 8 / TypeScript 7 / Vitest 5 / jsdom 31，React / Ant Design / ProComponents / ag-grid 仍保持 18 / 5 / 2.8 / 27.3，ag-grid 跨 major 升级需要单独适配；API 仍标记为 0.2.0 实验阶段。</li>
 </ol>
@@ -570,14 +572,14 @@ actions.setDatas(requestListData);</code></pre>
 <h2 id="s13">十三、已知限制与后续规划</h2>
 <h3>13.1 已知限制</h3>
 <ol>
-  <li><strong>嵌套页面各自持有独立 store</strong>：页面级共享 Store 已接入 <code>ReportPage</code> / <code>Report</code> / <code>RowComponents</code>，旧的 <code>StoreProvider</code> / <code>useStore</code> / <code>useStoreDispatch</code> 与 <code>parentProps</code> / <code>gridLayoutApi</code> 兼容层已删除；但 <code>GridLayout</code> / <code>ModalButton</code> 里嵌套的 <code>ReportPage</code> 不会隐式读写外层 store，跨页面数据必须通过显式 props / <code>dataSource</code>、各自请求和 <code>onFinish</code> 等回调传递；<code>Report</code> 同时承担取数、分页、轮询、查询与内容分发，职责仍偏重；</li>
+  <li><strong>嵌套页面各自持有独立 store</strong>：页面级共享 Store 已接入 <code>ReportPage</code> / <code>Report</code> / <code>RowComponents</code>；<code>GridLayout</code> / <code>ModalButton</code> 里嵌套的 <code>ReportPage</code> 不会隐式读写外层 store，跨页面数据必须通过显式 props / <code>dataSource</code>、各自请求和 <code>onFinish</code> 等回调传递；<code>Report</code> 同时承担取数、分页、轮询、查询与内容分发，职责仍偏重；</li>
   <li><strong>动作与页面协议只做了可序列化子集</strong>：已提供 <code>validatePageConfig(config, { serializableOnly: true })</code> 与 <code>schema/page-runtime.schema.json</code>，覆盖常用请求对象与 content 结构；但 <code>node</code> 渲染函数、函数式 <code>request</code>、<code>ReactNode</code> 行内容、<code>beforeOpen</code> 等内联扩展点仍在，schema 版本迁移、组件注册表 / 版本管理和完整动作编排模型尚未实现，不能直接作为完整 UI 元数据后端或交给非开发者编辑；</li>
   <li><strong>部分动作组件带有业务假设</strong>：<code>UploadButton</code>、<code>ModalForm</code> 等参数设计和内部流程偏具体业务，扩展新动作时需要同时修改 <code>RowComponents</code> 的联合类型和渲染分支；</li>
-  <li><strong>类型与测试覆盖</strong>：多层交叉类型、<code>Omit</code> 与历史遗留字段增加阅读与升级成本；已有 28 个 Vitest 单测（请求双通道、PageStore、校验器、编辑器辅助）与 Playwright Demo + Editor e2e，但轮询、AgTable 编辑器 / 列操作、上传下载、批量处理及更多异常路径缺少系统回归用例；0.2.0 为实验版本，API 可能调整，不适合直接用于生产。</li>
+  <li><strong>类型与测试覆盖</strong>：多层交叉类型、<code>Omit</code> 与部分不统一的字段命名增加阅读与升级成本；已有 28 个 Vitest 单测（请求双通道、PageStore、校验器、编辑器辅助）与 Playwright Demo + Editor e2e，但轮询、AgTable 编辑器 / 列操作、上传下载、批量处理及更多异常路径缺少系统回归用例；0.2.0 为实验版本，API 可能调整，不适合直接用于生产。</li>
 </ol>
 <h3>13.2 后续规划</h3>
 <ol>
-  <li><strong>继续拆小 <code>Report</code> 与明确嵌套页面协作</strong>：页面级响应式 store 已落地（<code>ReportPage</code> 通过 <code>PageStoreProvider</code> 注入，节点用 selector / actions 读写，<code>RowComponents</code> 已接入），旧的 <code>StoreProvider</code> / <code>parentProps</code> / <code>gridLayoutApi</code> 兼容层已移除；嵌套页面各自持有独立 store，跨页面数据通过显式 props / <code>dataSource</code>、请求和回调协作；下一步继续拆小 <code>Report</code> 的编排职责，并评估是否需要显式的父子页面协作接口；</li>
+  <li><strong>继续拆小 <code>Report</code> 与明确嵌套页面协作</strong>：页面级响应式 store 已落地（<code>ReportPage</code> 通过 <code>PageStoreProvider</code> 注入，节点用 selector / actions 读写，<code>RowComponents</code> 已接入）；嵌套页面各自持有独立 store，跨页面数据通过显式 props / <code>dataSource</code>、请求和回调协作；下一步继续拆小 <code>Report</code> 的编排职责，并评估是否需要显式的父子页面协作接口；</li>
   <li><strong>可序列化动作模型</strong>：已支持 <code>{ url, method }</code> 请求描述对象，并提供 <code>validatePageConfig(serializableOnly)</code> 与 JSON Schema 子集；后续把常用交互（<code>set</code>、<code>request</code>、<code>validate</code>、<code>openModal</code>、<code>refresh</code>）进一步抽成统一的 JSON 动作描述，由运行时统一执行；</li>
   <li><strong>元数据服务化与完整可视化编辑</strong>：配置式编辑器 MVP 已落地（<code>?mode=editor</code>，见 <code>docs/editor.md</code>）；后续把页面 schema、组件注册表、动作表、数据绑定路径由后端存储和下发，并补充画布拖拽、撤销重做与版本 / 权限管理；</li>
   <li><strong>Schema 校验与 AI 生成</strong>：已提供运行时结构校验与 Draft 2020-12 JSON Schema，AI 生成或修改页面配置后可以先做校验再渲染；后续接入自动截图 / DOM 断言验收，并补齐 schema 版本迁移与组件注册表，这依赖于动作模型的进一步收敛；</li>
