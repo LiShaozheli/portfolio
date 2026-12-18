@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PageRuntime：数据驱动的 React 页面引擎设计与实现 · 李绍哲</title>
-<meta name="description" content="PageRuntime 作者复盘：从金融后台客户号联动、限额配置页的数据传递难题讲起，怎样把整页数据改成与 UI 同构的数据树 PageDataPool，用一个 update 管跨层联动，以及这套思路在 React + TypeScript 里一步步落地的过程与性能实测。">
+<meta name="description" content="PageRuntime 背后的数据管理思路：从金融后台限额配置页的数据传递难题讲起，怎样把整页数据改成与 UI 同构的数据树 PageDataPool，用一个 update 管跨层联动，以及这套思路在 React + TypeScript 里落地的过程与性能实测。">
 <meta name="author" content="李绍哲">
 <style>
 :root{--bg:#07110e;--panel:#0b1a16;--panel2:#0f231d;--ink:#eef6f1;--muted:#a9c0b4;--dim:#80998d;--line:rgba(198,255,226,.13);--line2:rgba(198,255,226,.24);--mint:#91f2c6;--amber:#ffc37a;--blue:#8ecbff;--sans:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;--mono:"Cascadia Code",Consolas,"SFMono-Regular",monospace}
@@ -69,7 +69,7 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
 <section class="hero"><div class="wrap">
   <span class="eyebrow">Technical Notes · PageRuntime</span>
   <h1>PageRuntime：<br>数据驱动的 React 页面引擎设计与实现</h1>
-  <p class="sub">做金融后台时，客户号一选，客户名称、支付频率、标的代码、弹窗表单、外层表格和右侧汇总都要跟着动。每加一条联动，就得把数据再往上提一层、把 props 再传一遍。后来我们换了种做法：把整页数据改成和 UI 同一棵树，跨层读写只剩路径问题。这套做法经过几次推翻重来，变成了今天的 PageRuntime。</p>
+  <p class="sub">内部交易系统的风控限额配置页是一个典型的复杂页面：4 个查询条件、9 个业务列加 1 个操作列，13 个字段的弹窗表单，还要按预警线重算上下限。查询、表格、弹窗和明细之间的数据互相牵动，靠 props 和回调一层层传，联动越多，中间层越难改。PageRuntime 的做法是把整页数据改成和 UI 同一棵树，跨层读写只剩路径问题——这套方案经过几次推翻重来，变成了今天的 PageRuntime。</p>
   <div class="meta"><span>李绍哲</span><span>2026-12-19 更新</span><span>约 18 分钟阅读</span></div>
   <div class="hero-links">
     <a href="https://github.com/LiShaozheli/page-runtime" target="_blank" rel="noopener">GitHub 仓库 ↗</a>
@@ -79,7 +79,7 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
   <nav class="toc" aria-label="文章目录">
     <div class="h">CONTENTS</div>
     <ol>
-      <li><a href="#s1">一个限额配置页，把我逼着重想数据放哪</a></li>
+      <li><a href="#s1">从限额配置页说起：数据散在各处，联动为什么这么难</a></li>
       <li><a href="#s2">换个模型：UI 是树，数据也长成同一棵树</a></li>
       <li><a href="#s3">这棵树怎么读、怎么改、怎么通知</a></li>
       <li><a href="#s4">它能走多远：复杂页面都可以用这一套</a></li>
@@ -95,53 +95,53 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
 
 <article class="wrap">
 
-<h2 id="s1">一个限额配置页，把我逼着重想数据放哪</h2>
-<p>做金融客户的定制后台时，有个细节我到现在还记得：客户号选 C001，旁边的客户名称要自动变成“远山资本”；反过来先选客户名称，也要能把客户号填回去。支付频率默认禁用，选了“支付”才启用；维度改成“标的”后，标的代码字段才允许填；弹窗保存成功，外层列表要刷新；后来加了个右侧面板，改完数据还要让详情区、汇总区一起变。</p>
-<p>当时页面里已经有查询表单、分页表格、新增 / 编辑弹窗和详情抽屉。每加一条联动，我就得再改一遍数据传递：子组件抛事件，父组件接住再 <code>setState</code>，兄弟组件靠公共父级刷新，弹窗通过 ref 往外拿最新值。限额配置页共有 4 个多选 / 树选择查询条件、9 个业务列加 1 个操作列、13 个字段的弹窗表单，还有“按预警线重算上下限”的联动。代码从 <code>index.tsx</code> 一路拆到 <code>constants.tsx</code>，光是新增 / 编辑共用一份表单、手动算之后又要改成自动算，这两个需求就够折腾。</p>
-<p>更早之前，这类页面是按“复制上一页再改”做的。查询表单、分页、loading、弹窗开关、成功后刷新、列格式化，每页手写一遍。同一个日期格式的 bug，在六个页面里各修一次。后来我把公共部分抽成一套页面运行时，页面代码确实短了，但只要跨区域的联动一复杂，数据传递还是老问题。</p>
-<p>我开始意识到，问题可能不在某个组件写得乱。数据本身没错，交互也没错，真正缺的是一张统一的数据地图：<strong>数据放在哪里、怎么找到、谁来改、改完谁受影响，这四个问题一直靠各组件的局部约定回答。</strong>页面一旦复杂，这些约定就互相打架。</p>
+<h2 id="s1">从限额配置页说起：数据散在各处，联动为什么这么难</h2>
+<p>旧版文章里记录过一个真实样本——内部交易系统的风控限额配置页：4 个多选 / 树选择查询条件，一张 9 个业务列加 1 个操作列的分页表格，弹窗表单有 13 个字段（必填下拉、多选、树选择、单选、两个开关、多个数值阈值、只读联动字段和多行文本），还要按预警线重算预警上下限。原实现分散在 <code>index.tsx</code> 和 <code>constants.tsx</code> 里；按同功能范围重写后，查询项、列、增删改和弹窗字段都变成配置，预警上下限由 <code>onValuesChange</code> 自动计算。</p>
+<p>这类页面的难点不只在字段多。查询条件影响表格请求，表格选中行被操作栏按钮读取，弹窗提交后要刷新外层列表，表单里的预警线变化还要联动重算上下限；这些依赖一层叠一层。如果数据散在各个组件的局部状态里，每新增一条联动，都要沿组件树重新接一遍传递与回调：子组件抛事件，父组件接住再 <code>setState</code>，兄弟组件靠公共父级刷新，弹窗通过 ref 取最新值。页面简单时这很直接，区域一多，中间组件就被迫携带大量与自己无关的数据和回调。</p>
+<p>更早的页面开发方式是复制旧页面再改：查询表单、分页、loading、弹窗开关、成功后刷新、列格式化每页各写一遍；同一个问题在一个页面修过，换到另一个页面又出现。把公共部分抽成页面引擎之后，页面代码短了，但跨区域共享数据仍需额外设计——这正是后来做 PageRuntime 数据层时要解决的事。</p>
+<p>问题不在某个组件写得乱。数据本身没错，交互也没错，真正缺的是一张统一的数据地图：<strong>数据放在哪里、怎么找到、谁来改、改完谁受影响，这四个问题如果一直靠各组件的局部约定回答，页面一复杂就会互相打架。</strong></p>
 
 <h2 id="s2">换个模型：UI 是树，数据也长成同一棵树</h2>
 <p>先回到最朴素的地方。一个页面在任何时刻的样子，可以写成：</p>
 <pre><code>UI = render(页面结构, 数据)</code></pre>
 <p>页面结构是树：页面里有查询区、表格区、详情区、操作栏、侧边面板、弹窗；表格区里又有工具栏、表格本身、行操作、行内展开；弹窗里还有表单、子面板、确认条。既然结构是树，数据为什么不是？</p>
-<p>我后来把整页的数据做成另一棵同构的树 <strong>PageDataPool</strong>：页面上每一个页面 / 区域，对应数据树上的一个节点；节点路径就是它的地址：</p>
+<p>PageRuntime 采用的模型，是把整页数据做成另一棵同构的树 <strong>PageDataPool</strong>：页面上每一个页面 / 区域，对应数据树上的一个节点；节点路径就是它的地址（下图是通用示意，节点名可以按实际页面替换）：</p>
 <pre><code>UI 结构                                   数据树
-ReportPage(root)                         root
- ├─ QueryForm                              ├─ query
- ├─ LedgerTable                            ├─ table
- │   ├─ Toolbar                            │   ├─ toolbar
- │   ├─ Grid                               │   ├─ grid
- │   └─ RowModal[C001]                     │   └─ rowModal[C001]
- ├─ DetailPanel                            ├─ detail
- │   └─ RiskPanel                          │   └─ riskPanel
- └─ Drawer                                 └─ drawer</code></pre>
+页面(root)                                 root
+ ├─ 查询区                                 ├─ query
+ ├─ 表格区                                 ├─ table
+ │   ├─ 工具栏                             │   ├─ toolbar
+ │   ├─ 表格                               │   ├─ grid
+ │   └─ 行内弹窗[行ID]                     │   └─ rowModal[rowId]
+ ├─ 详情区                                 ├─ detail
+ │   └─ 风控面板                           │   └─ riskPanel
+ └─ 抽屉                                   └─ drawer</code></pre>
 <p>每个节点里放两样东西：</p>
 <ul>
   <li><strong>state</strong>：这个区域的运行时状态——查询条件、表格数据、分页、勾选行、loading、error、轮询结果、当前页签等；</li>
   <li><strong>values</strong>：这个区域的业务数据——表单草稿、选中的客户对象、计算出来的评分、审批备注，任何结构都可以往里放。</li>
 </ul>
-<p>节点还带着 <code>parentPath / children / kind / title</code> 这些关系信息。整棵树能遍历、能订阅，路径由 UI 位置自动生成，比如 <code>root/table/toolbar</code>、<code>root/detail/riskPanel</code>、<code>root/table/rowModal[C001]</code>。页签切换、弹窗开关对应节点的出现和消失，数据生命周期和 UI 走同一套。</p>
+<p>节点还带着 <code>parentPath / children / kind / title</code> 这些关系信息。整棵树能遍历、能订阅，路径由 UI 位置自动生成，比如 <code>root/table/toolbar</code>、<code>root/detail/riskPanel</code>、<code>root/table/rowModal[rowId]</code>。页签切换、弹窗开关对应节点的出现和消失，数据生命周期和 UI 走同一套。</p>
 <div class="callout"><b>这个模型带来的变化</b><p>以前问“这个值在哪儿”，答案是“在某某组件里，要往上找父级/找 store 的 key”；现在答案是“在 <code>root/detail/riskPanel.values.score</code>”。数据位置、组件位置、调试时看的地方，是同一张地图。</p></div>
 
 <h2 id="s3">这棵树怎么读、怎么改、怎么通知</h2>
-<p>树形数据不新鲜，难点在于读写要顺手。我最终只保留了三个动作：</p>
+<p>树形数据不新鲜，难点在于读写要顺手。PageRuntime 最终只保留了三个动作：</p>
 <h3>读：按路径取，只订阅自己关心的部分</h3>
-<pre><code>const customer = select('root/values/customer')
+<pre><code>const tenant = select('root/values/tenant')
 const rows = select('root/detail/state/dataSource')</code></pre>
 <p>组件不需要知道数据是从哪一层传下来的，也不需要中间组件帮忙转发。selector 返回什么，就只在那个切片变化时重渲染。</p>
 <h3>改：像改普通对象一样写草稿</h3>
 <pre><code>update(tree =&gt; {
-  tree.nodes.root.values.customer = '远山资本'
-  tree.nodes.detail.values.customer = row
-  tree.nodes.riskPanel.values.score = calcRisk(row)
-  tree.nodes.table.state.rows = row.orders
+  tree.nodes.root.values.tenant = '示例值'
+  tree.nodes.detail.values.item = row
+  tree.nodes.riskPanel.values.score = calcScore(row)
+  tree.nodes.table.state.rows = row.items
   delete tree.nodes.drawer.values.legacyNote
 })</code></pre>
 <p>写的时候不用层层展开新对象，直接修改草稿；不可变新树、结构共享和冻结由成熟的不可变数据工具完成。一次 <code>update</code> 里可以同时改父、子、孙、兄弟、弹窗任意节点，不需要关心谁先谁后。</p>
 <h3>通知：按引用变化精确传播</h3>
 <p>没有改到的节点保持原对象引用，订阅层只通知 selector 结果真正变化的组件。各个区域的运行时都读写同一棵树上自己的节点，页面内部更新和外部跨层修改走同一条通道，不会出现两份数据对不上的问题。</p>
-<p>回到开头那个互联金融页面：选中客户后，一次 update 写 customer、riskPanel、detail、history、footer；弹窗里改备注，再写 drawer、summary 和 customer.state.dataSource。联动链清楚写出来，逻辑是线性的；加一个联动区域，就加一个节点和一条赋值，删一个联动，就删对应写入。中间那些“父组件回调再往下传”的桥接代码全没了。</p>
+<p>举一个抽象的联动例子（节点名只是示意）：页面里有风控面板、详情区、历史表和页脚汇总，选中一行后，一次 update 写入这几个节点的值；之后在弹窗里改备注，再写弹窗、汇总和表格数据源。联动链被清楚写出来，逻辑是线性的；加一个联动区域，就加一个节点和一条赋值，删一个联动，就删对应写入。中间那些“父组件回调再往下传”的桥接代码不需要了。</p>
 
 <h2 id="s4">它能走多远：复杂页面都可以用这一套</h2>
 <p>这套思路不绑定 React，也不绑定某一个状态库或 UI 组件。它真正固定下来的只有几件事：</p>
