@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>李绍哲 · Web 前端工程师｜AI 应用与全栈实践</title>
-<meta name="description" content="李绍哲的作品集：LOOM 本地记忆系统、歌单管理系统、低代码页面引擎设计复盘、AggloTreeTable 组件库。Web 前端工程师 · AI 应用与全栈实践。">
+<meta name="description" content="李绍哲的作品集：PageRuntime 数据驱动页面引擎（开源，main 0.3.9）、LOOM 本地记忆系统、歌单管理系统、AggloTreeTable 组件库。Web 前端工程师 · AI 应用与全栈实践。">
 <meta name="author" content="李绍哲">
 <meta property="og:title" content="李绍哲 · Web 前端工程师">
-<meta property="og:description" content="6 年金融前端经验 · AI 应用与全栈实践 · LOOM / 歌单系统 / 页面引擎">
+<meta property="og:description" content="6 年金融前端经验 · PageRuntime 数据驱动页面引擎 · AI 应用与全栈实践 · LOOM / 歌单系统">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1f19'/%3E%3Ctext x='32' y='41' font-size='30' text-anchor='middle' fill='%239ff5cf' font-family='Arial' font-weight='700'%3ELS%3C/text%3E%3C/svg%3E">
 <style>
@@ -223,7 +223,7 @@ footer a{color:var(--muted)} footer a:hover{color:var(--mint)}
       <div>
         <span class="eyebrow">Web Frontend Engineer · AI Applications / Full-stack</span>
         <h1 class="hero-title">把复杂业务，<br>做成<span class="accent">可靠</span>的产品。</h1>
-        <p class="hero-lead">你好，我是李绍哲，一名有 <strong>6 年企业级前端经验</strong>的工程师。长期服务金融机构场外衍生品交易系统，习惯独立负责复杂模块；也独立设计过一套数据驱动的页面引擎。离职后用 AI 编程工具把一款全栈产品<strong>从 0 做到上线</strong>，并把一个本地记忆系统开源、发布到了 npm。</p>
+        <p class="hero-lead">你好，我是李绍哲，一名有 <strong>6 年企业级前端经验</strong>的工程师。长期服务金融机构场外衍生品交易系统，习惯独立负责复杂模块；独立设计并开源了数据驱动页面引擎 <strong>PageRuntime</strong>（main 0.3.9，带在线 Demo 与配置式编辑器）。离职后用 AI 编程工具把一款全栈产品<strong>从 0 做到上线</strong>，并把一个本地记忆系统开源、发布到了 npm。</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="#work">查看代表作品 <span aria-hidden="true">↓</span></a>
           <a class="btn btn-ghost" href="assets/resume.pdf" target="_blank" rel="noopener">下载简历 PDF <span aria-hidden="true">↗</span></a>
@@ -302,16 +302,16 @@ footer a{color:var(--muted)} footer a:hover{color:var(--mint)}
         </article>
 
         <article class="card card-lowcode reveal">
-          <div class="card-top"><span class="tag">Architecture · Design Case</span><span class="card-year">2021 — 2025</span></div>
-          <h3>PageComponent / ReportPage <small>JSON 驱动的页面引擎</small></h3>
-          <p>在金融客户定制项目里，大量 CRUD 页面结构相似、交互与请求逻辑重复。我独立设计并实现了一套页面协议：<strong>页面、弹窗、栅格与折叠面板共用一套递归 schema</strong>，把数据请求、表格、表单、上传、下载、批量处理都做成可配置、可校验的运行时。现已把通用内核去掉业务耦合、脱敏整理为开源项目 <strong>PageRuntime</strong>，附带可离线运行的示例。</p>
+          <div class="card-top"><span class="tag">Open Source · Data-Driven Engine</span><span class="card-year">2021 — 2026</span></div>
+          <h3>PageRuntime <small>数据驱动的 React 页面引擎</small></h3>
+          <p>从金融复杂页面的长期实践中独立设计并实现：数据驱动先从<strong>组件封装</strong>落地——组件自己管理状态与交互流程、只对外暴露必要接口；再扩展到递归页面协议与统一运行时。跨层级、跨页面、跨模块的联动最终收敛到与 UI 树同构的 <strong>PageDataPool</strong>：任意层级按路径读写，统一入口更新，精确订阅。当前 <strong>0.3.9 已合并 main</strong>，在线 Demo 与配置式编辑器可用。</p>
           <div class="pipe">
-            <div class="pipe-box"><div class="ph">ONE SCHEMA, EVERYWHERE</div><ul><li>整页 / Tabs：<span class="mono">PageType | PageType[]</span></li><li>弹窗 / 抽屉：<span class="mono">ModalButton.page</span></li><li>栅格：<span class="mono">GridLayout.colGroup[]</span></li><li>逃生口：<span class="mono">node: ReactNode | fn(data)</span></li></ul></div>
-            <div class="pipe-box"><div class="ph">DATA AS A FIRST-CLASS CITIZEN</div><ul><li>页面级 <span class="mono">request</span> 自动接搜索与分页</li><li><span class="mono">requestList</span> 并行取数、<span class="mono">pollingrequest</span> 轮询</li><li><span class="mono">quickRquest</span> 配置 / 函数双通道</li><li>类型守卫 + <span class="mono">Omit</span> 控制接管边界</li></ul></div>
+            <div class="pipe-box"><div class="ph">ONE SCHEMA, EVERYWHERE</div><ul><li>整页 / Tabs：<span class="mono">PageConfig | PageConfig[]</span></li><li>弹窗 / 抽屉 / 栅格 / 折叠：复用同一 <span class="mono">PageConfig</span></li><li>递归结构：页面引擎在结构上复用自身</li><li>代码扩展：<span class="mono">node</span> / 函数请求 / 自定义动作</li></ul></div>
+            <div class="pipe-box"><div class="ph">DATA AS A FIRST-CLASS CITIZEN</div><ul><li>统一运行时：请求 / 分页 / 取消 / 轮询 / 错误</li><li>数据树同构：<span class="mono">PageDataPool</span> 节点 <span class="mono">state + values</span></li><li>单一真相：<span class="mono">runtime.store</span> 适配节点 state</li><li>四入口 + Immer：<span class="mono">getState / subscribe / update / getRuntime</span></li></ul></div>
           </div>
-          <div class="pullquote">“页面、组件、页面状态的变化，其实都是数据在变化。UI 能产生什么变化，提前写进组件里用数据来操作 UI。”<span>— 我在复盘这套引擎时的原话</span></div>
-          <div class="chips"><span class="chip">React</span><span class="chip">TypeScript</span><span class="chip">UmiJS</span><span class="chip">Ant Design</span><span class="chip">ag-grid</span><span class="chip">qiankun</span></div>
-          <div class="card-links"><a href="low-code-design.html">阅读技术文章：PageRuntime 数据驱动设计与实现 ↗</a><a href="https://github.com/LiShaozheli/page-runtime" target="_blank" rel="noopener">GitHub 开源内核 ↗</a><a href="https://lishaozheli.github.io/page-runtime/" target="_blank" rel="noopener">在线 Demo ↗</a></div>
+          <div class="pullquote">“把页面结构与数据统一成一棵同构的树：结构在哪里，数据就在哪里；跨层、跨页、跨模块的联动回到数据在哪里、改成什么的直接问题。”<span>— PageRuntime 数据池设计要点</span></div>
+          <div class="chips"><span class="chip">React 19</span><span class="chip">TypeScript 7</span><span class="chip">Vite 8</span><span class="chip">Ant Design 6</span><span class="chip">ProComponents 3</span><span class="chip">ag-grid 37</span><span class="chip">Zustand 5</span><span class="chip">Immer 11</span><span class="chip">42 单测 · 166 E2E</span></div>
+          <div class="card-links"><a href="low-code-design.html">阅读技术文章：PageRuntime 数据驱动页面引擎设计与实现 ↗</a><a href="https://github.com/LiShaozheli/page-runtime" target="_blank" rel="noopener">GitHub 开源仓库 ↗</a><a href="https://lishaozheli.github.io/page-runtime/" target="_blank" rel="noopener">在线 Demo ↗</a></div>
         </article>
 
         <article class="card card-agglo reveal">
@@ -365,12 +365,12 @@ footer a{color:var(--muted)} footer a:hover{color:var(--mint)}
           <div class="tl-item">
             <div class="tl-date">2020.09 — 2026.04</div>
             <h3>上海同余科技 · Web 前端工程师</h3>
-            <p>核心参与 BCT 场外衍生品交易管理平台，长期负责交易簿记 / 多腿期权、客户与资金、保证金、日终结算、估值与收益凭证报告、附件、权限与国际化等模块。独立设计 JSON 驱动页面引擎 PageComponent / ReportPage，在多客户定制与 SDK 项目中落地；主要开发并维护 AggloTreeTable；带过新人，习惯在多人协作中独立负责模块。</p>
+            <p>核心参与 BCT 场外衍生品交易管理平台，长期负责交易簿记 / 多腿期权、客户与资金、保证金、日终结算、估值与收益凭证报告、附件、权限与国际化等模块。独立设计并实现内部页面引擎，在多条产品线与定制 SDK 项目中落地，后重建并开源为 <strong>PageRuntime</strong>；主要开发并维护 AggloTreeTable；带过新人，习惯在多人协作中独立负责模块。</p>
           </div>
           <div class="tl-item">
             <div class="tl-date">2021 — 2025</div>
-            <h3>客户定制项目群</h3>
-            <p>收益互换 yhdr、网厅 / 终端门户 idp-main-site、申万宏源定制版、交易终端 exchange-terminal、终端数据中心、React Native + Expo 终端 App 等。业务覆盖询价报价、合约导入导出、风险与持仓、批量结算、估值报表与移动端账户功能。</p>
+            <h3>多产品线定制交付</h3>
+            <p>券商定制交易系统、网厅 / 终端门户、交易终端、数据中心与 React Native + Expo 移动端 App 等多类项目。业务覆盖询价报价、合约导入导出、风险与持仓、批量交易确认、结算与估值报表及移动端账户流程；在微前端与 monorepo 体系下独立适配客户环境、路由、主题与样式隔离。</p>
           </div>
           <div class="tl-item">
             <div class="tl-date">2026 — NOW</div>
@@ -380,10 +380,10 @@ footer a{color:var(--muted)} footer a:hover{color:var(--mint)}
         </div>
         <aside class="skill-block reveal">
           <h3>能直接上手的</h3>
-          <div class="skill-row"><b>前端</b><span>React 18 / Hooks / Context / useReducer · TypeScript · UmiJS · DVA · Ant Design / Pro Components · ag-Grid · ECharts / echarts-gl · qiankun · 微前端 / monorepo</span></div>
+          <div class="skill-row"><b>前端</b><span>React 19 / Hooks / Context · TypeScript 7 · Vite 8 · UmiJS · DVA · Ant Design 6 / ProComponents 3 · ag-grid 37 · Zustand 5 · Immer 11 · ECharts / echarts-gl · qiankun · 微前端 / monorepo</span></div>
           <div class="skill-row"><b>移动端</b><span>React Native + Expo · TypeScript · 复杂表单 / 合约管理 / 账户流程</span></div>
           <div class="skill-row"><b>全栈</b><span>Node.js · NestJS 11 · TypeORM · MySQL 8 · Redis（ioredis）· JWT / Passport · Socket.IO · REST · Tailwind CSS · Zustand</span></div>
-          <div class="skill-row"><b>工程</b><span>Git · Webpack / Umi / Vite · ESLint / Prettier / Biome / Husky · Dumi · Playwright E2E · 单元测试 · GitHub Actions CI/CD · PM2 / Nginx / 腾讯云 EdgeOne</span></div>
+          <div class="skill-row"><b>工程</b><span>Git · Webpack / Umi / Vite · ESLint / Prettier / Biome / Husky · Dumi · Vitest · Playwright E2E · JSON Schema · npm 库构建与发布 · GitHub Actions CI/CD · PM2 / Nginx / 腾讯云 EdgeOne</span></div>
           <div class="skill-row"><b>AI 工程</b><span>AI 编程工具 / Agent 协作交付 · 架构与评审 · 测试与 CI 兜底 · DSH 插件开发 · npm 包发布 · 把 AI 生成放进可校验的工程流程</span></div>
           <div class="skill-row"><b>教育</b><span>太原工业学院 · 物联网工程 · 本科 · 2015.09 — 2019.06</span></div>
         </aside>
@@ -398,9 +398,9 @@ footer a{color:var(--muted)} footer a:hover{color:var(--mint)}
         <p>做低代码页面引擎那几年沉淀下来的设计观，放到 AI 时代还在继续推演。</p>
       </div>
       <div class="notes">
-        <div class="note reveal"><div class="no">01 / DATA DESCRIBES EVERYTHING</div><h3>页面是数据，交互也是数据</h3><p>组件只做两件事：把数据变成视图，把用户输入变成数据变化。页面结构、状态、动作都能被描述、校验、序列化；视图从数据里长出来，而不是到处写函数去直接改 UI。</p></div>
-        <div class="note reveal"><div class="no">02 / SEMANTIC COMPONENTS</div><h3>把业务动作做成组件</h3><p>按钮不只是按钮：上传、导出、弹窗表单、批量处理、效果按钮都自带自己的请求生命周期、禁用 / 加载态和回调。页面作者面对的是业务动作，不是 DOM 控件。</p></div>
-        <div class="note reveal"><div class="no">03 / LEAVE AN ESCAPE HATCH</div><h3>配置做默认，函数留例外</h3><p>配置化适合覆盖 80% 的重复页面；剩下 20% 的定制通过 node、函数式 request、ReactNode 行动态保留。边界清楚，平台才不会变成“用 JSON 写 React”。</p></div>
+        <div class="note reveal"><div class="no">01 / DATA AS A FUNCTION</div><h3>页面是数据的函数</h3><p>页面结构 <code>PageConfig</code> 是数据，查询条件、数据源、分页、勾选与错误也是数据；交互统一产生数据变更，视图再随数据重新计算。组件声明数据如何映射、交互产生什么变化，不再到处写命令式改 UI 的代码。</p></div>
+        <div class="note reveal"><div class="no">02 / COMPONENTS FIRST</div><h3>组件封装是数据驱动的最小应用</h3><p>数据驱动从组件开始：查询表单、表格、动作按钮各自管理内部状态与交互流程，只对外暴露必要配置、最小句柄与统一上下文合同。组件自主，页面协议才能保持简洁，引擎不会退化为参数转发。</p></div>
+        <div class="note reveal"><div class="no">03 / ISOMORPHIC DATA TREE</div><h3>数据树与 UI 树同构</h3><p><code>PageDataPool</code> 让每个页面 / 区域对应数据节点，路径即地址，节点保存完整 <code>state</code> 与自由业务 <code>values</code>。四个公共入口 + Immer 统一更新、Zustand 精确订阅；跨层级联动成为显式数据链，结构树、路径与统一修改通道可以迁移到更复杂的页面与系统。</p></div>
       </div>
       <div class="article-link reveal" style="margin-top:26px">
         <div><div class="t">技术文章：PageRuntime 数据驱动页面引擎设计与实现</div><div class="s">从大量重复的简单表单表格页面出发：数据驱动如何从组件封装这一最小应用扩展到页面级配置，复杂页面为何是同一种结构的递归嵌套，统一运行时如何支撑多级页面，跨层数据联动为何催生层级数据池 PageDataPool，以及这一模型如何提炼为可迁移的通用数据架构 · 约 16 分钟阅读</div></div>

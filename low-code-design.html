@@ -209,7 +209,7 @@ export type PageDataPoolState = {
 const customer = useDataPoolState((s) =&gt; s.nodes.root?.values.customer as string | undefined)
 
 pool.update((draft) =&gt; {
-  draft.nodes.root.values.customer = '稳健投资'
+  draft.nodes.root.values.customer = '示例客户二'
   draft.nodes[grandchildPath].values.note = '同意准入'
   draft.nodes[childBPath].state.dataSource = { rows: [] }
   delete draft.nodes.root.values.legacyFlag
