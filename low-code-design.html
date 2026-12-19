@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PageRuntime：数据驱动的 React 页面引擎设计与实现 · 李绍哲</title>
-<meta name="description" content="PageRuntime 数据驱动页面引擎的设计与实现：从大量重复的简单表单表格页面出发，说明组件封装、递归页面协议、统一运行时与层级数据池 PageDataPool 的形成过程、工程实现及由具体实现提炼出的通用数据架构。">
+<meta name="description" content="PageRuntime 数据驱动页面引擎的设计与实现：从大量重复的简单表单表格页面出发，说明数据驱动如何从组件封装扩展到页面级配置、递归页面结构、统一运行时与层级数据池 PageDataPool，并提炼为可迁移的通用数据架构。">
 <meta name="author" content="李绍哲">
 <style>
 :root{--bg:#07110e;--panel:#0b1a16;--panel2:#0f231d;--ink:#eef6f1;--muted:#a9c0b4;--dim:#80998d;--line:rgba(198,255,226,.13);--line2:rgba(198,255,226,.24);--mint:#91f2c6;--amber:#ffc37a;--blue:#8ecbff;--sans:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;--mono:"Cascadia Code",Consolas,"SFMono-Regular",monospace}
@@ -69,8 +69,8 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
 <section class="hero"><div class="wrap">
   <span class="eyebrow">Technical Notes · PageRuntime</span>
   <h1>PageRuntime：<br>数据驱动的 React 页面引擎设计与实现</h1>
-  <p class="sub">PageRuntime 是一套基于 React 的配置式页面引擎。它的出发点是消除大量重复的表单、表格与操作页面；在良好封装的组件与递归页面协议之上，引擎逐步获得组合多级页面的能力，跨层级数据联动因此成为必须解决的问题，层级数据池由此产生。本文沿着这一演化次序，讨论每一步面对的问题、对应的设计与从具体实现中提炼出的通用数据架构。</p>
-  <div class="meta"><span>李绍哲</span><span>2026-12-19 更新</span><span>约 24 分钟阅读</span></div>
+  <p class="sub">PageRuntime 是一套基于 React 的配置式页面引擎。数据驱动的思想先体现在组件封装上：组件内部管理自己的状态与流程，只对外暴露必要的接口；这一思想随后扩展到页面级配置、递归页面结构、统一运行时，并在多级页面的跨层联动中形成层级数据池 PageDataPool。</p>
+  <div class="meta"><span>李绍哲</span><span>2026-12-19 更新</span><span>约 16 分钟阅读</span></div>
   <div class="hero-links">
     <a href="https://github.com/LiShaozheli/page-runtime" target="_blank" rel="noopener">GitHub 仓库 ↗</a>
     <a href="https://lishaozheli.github.io/page-runtime/" target="_blank" rel="noopener">在线 Demo ↗</a>
@@ -80,17 +80,16 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
     <div class="h">CONTENTS</div>
     <ol>
       <li><a href="#s1">大量重复的简单页面</a></li>
-      <li><a href="#s2">页面是数据的函数</a></li>
-      <li><a href="#s3">组件封装：数据驱动引擎的基础</a></li>
-      <li><a href="#s4">页面协议与递归结构</a></li>
-      <li><a href="#s5">运行时与单页数据流</a></li>
-      <li><a href="#s6">表单、表格与统一动作</a></li>
-      <li><a href="#s7">多级页面与跨层数据难题</a></li>
-      <li><a href="#s8">层级数据池 PageDataPool</a></li>
-      <li><a href="#s9">组件、运行时与数据池的协作</a></li>
-      <li><a href="#s10">从页面数据池到通用数据架构</a></li>
-      <li><a href="#s11">类型、编辑器与工程体系</a></li>
-      <li><a href="#s12">走向更广泛的前端问题</a></li>
+      <li><a href="#s2">组件封装：数据驱动的最小应用</a></li>
+      <li><a href="#s3">把数据驱动扩展到页面级别</a></li>
+      <li><a href="#s4">页面递归结构：同一种结构的嵌套</a></li>
+      <li><a href="#s5">页面运行时：让每个页面独立运转</a></li>
+      <li><a href="#s6">多级页面与跨层数据难题</a></li>
+      <li><a href="#s7">层级数据池 PageDataPool</a></li>
+      <li><a href="#s8">组件、运行时与数据池的协作</a></li>
+      <li><a href="#s9">从页面数据池到通用数据架构</a></li>
+      <li><a href="#s10">类型、编辑器与工程体系</a></li>
+      <li><a href="#s11">走向更广泛的前端问题</a></li>
     </ol>
   </nav>
 </div></section>
@@ -100,7 +99,7 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
 <h2 id="s1">一、大量重复的简单页面</h2>
 <p>PageRuntime 的出发点并不复杂。在金融客户的定制后台中，有大量结构相似的增删改查页面：顶部是查询表单，中间是操作栏和数据表格，新增与编辑通过弹窗表单完成，部分页面附带详情区。页面之间的差异主要是字段、列、接口和少量特殊交互。</p>
 <p>早期开发方式是复制旧页面再修改。重复代码随之堆积，更隐蔽的问题是行为不一致：不同页面的 loading、分页、错误提示、请求取消和成功刷新方式各不相同；同一个缺陷在一个页面修过，另一个页面仍然存在。把这类页面逐项拆开会发现，真正需要逐页书写的业务差异并不多。查询条件提交、重置、分页、加载状态、勾选行同步、弹窗开关、成功后的刷新、失败提示、列格式化，都是反复出现的相同模式。它们不承载业务语义，却占据了页面代码的多数。</p>
-<p>因此引擎最初的目标很具体：<strong>把重复的状态管理与交互流程从大量简单的表单表格页面中抽出来</strong>。页面用数据描述自身的结构、数据来源、列、按钮与字段，统一运行时负责请求、分页、加载、刷新与错误处理，组件负责具体渲染与交互。这个阶段没有设想复杂的多层级联动，只为消除简单页面中的重复劳动，让页面作者集中描述业务差异。</p>
+<p>因此引擎最初的目标很具体：<strong>把重复的状态管理与交互流程从大量简单的表单表格页面中抽出来</strong>。页面用数据描述自身的结构、数据来源、列、按钮与字段，统一运行时负责请求、分页、加载、刷新与错误处理，组件负责具体渲染与交互。目标直接而明确：让页面作者从重复劳动中解放出来，只描述业务差异。</p>
 <p>效果可以直接用代码量衡量。仓库保留了两个功能等价的对照样本，并以同一套 Prettier 3 规则格式化：</p>
 <table>
   <thead><tr><th>页面样本</th><th>手写实现</th><th>配置实现</th><th>页面文件物理行数减少</th></tr></thead>
@@ -109,256 +108,45 @@ hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
     <tr><td>风控限额配置页（4 个查询条件、9 个业务列加 1 个操作列、13 个字段的弹窗表单）</td><td>734 行（<code>index.tsx</code> + <code>constants.tsx</code>）</td><td>306 行</td><td>58.3%</td></tr>
   </tbody>
 </table>
-<p>限额配置页还包含预警上下限随预警线自动重算的联动，重写后由 <code>onValuesChange</code> 计算，新增与编辑共用一份弹窗字段配置。两组样本说明同一个趋势：页面模式越复杂、重复的状态与模板代码越多，抽到运行时之后页面侧需要书写的内容越少。</p>
-<p>但代码量减少不等于复杂度消失。分页、请求取消、表单联动、弹窗生命周期、表格勾选等复杂度被转移到了组件与运行时内部。要让声明式引擎成立，承载这些复杂度的基础组件本身必须封装良好：如果每个组件都要求父级传入当前值、加载状态、分页参数、勾选行和刷新回调，那么页面配置就不得不暴露大量实现细节，引擎最终只会变成另一层参数转发。下面两章分别讨论数据驱动的抽象，以及作为其基础的组件封装。</p>
+<p>限额配置页还包含预警上下限随预警线自动重算的联动，重写后由 <code>onValuesChange</code> 计算，新增与编辑共用一份弹窗字段配置。两组样本说明同一个趋势：页面模式越复杂、重复的状态与模板代码越多，抽到公共层之后页面侧需要书写的内容越少。</p>
+<p>但代码量减少不等于复杂度消失。分页、请求取消、表单联动、弹窗生命周期、表格勾选等复杂度被转移到了组件与运行时内部。要让这种转移成立，承载复杂度的组件本身必须封装良好：如果每个组件都要求父级传入当前值、加载状态、分页参数、勾选行和刷新回调，那么页面配置就不得不暴露大量实现细节，引擎也会退化为参数转发。重复最早出现在组件里，数据驱动的实践也从这里开始。</p>
 
-<h2 id="s2">二、页面是数据的函数</h2>
-<p>设页面在某一时刻的状态为 data，渲染结果为 UI，则页面可以写成：</p>
-<pre><code>UI = render(PageConfig, data)</code></pre>
-<p><code>PageConfig</code> 描述页面由哪些内容节点组成、数据从哪里获取、表格有哪些列、操作栏与行内有哪些动作。<code>data</code> 包含页面运行时状态与业务数据：前者如查询条件、分页、表格数据、勾选行、加载与错误、轮询结果，后者如选中对象、表单草稿、计算结果、备注等任意业务数据。运行时与组件共同完成 <code>render</code>。</p>
-<p>用户交互不直接改写视图，而是产生一次数据变更：输入条件后提交查询会更新查询条件与分页并触发取数；勾选表格行会更新勾选集合；弹窗提交成功会更新数据源或触发刷新。视图是这些数据变化经组件映射后的结果。交互链路因此统一为：</p>
-<pre><code>用户输入 → 数据变更 → 视图更新</code></pre>
-<p>这并不意味着业务逻辑都变成声明式。复杂校验、特殊计算、任意异步请求与跨层数据链仍然可以用函数表达；变化在于它们都通过统一的数据入口产生结果，而不是分别去修改若干组件内部的局部变量、调用子组件 ref 或直接操作 DOM。页面简单时，命令式写法很直接；页面复杂后，一次交互影响哪些状态、谁负责刷新往往散落在多个回调里，阅读、测试和重排都会困难。把视图看作数据的函数，为复杂度提供了一个统一的落点。</p>
-<p>从数据流方向与职责看，页面中的组件可以分为三类：</p>
+<h2 id="s2">二、组件封装：数据驱动的最小应用</h2>
+<p>数据驱动从组件开始：一个组件内部管理自己的状态与交互流程，只对外暴露少数必要的数据接口与 API，它本身就已经是一个数据驱动的单元；页面引擎所做的，是把这一原则扩展到更大的组织单位。组件封装因此是数据驱动的最小应用，也是整个页面引擎的起点。</p>
+<p>重复出现在页面里，但最先被收拢的是组件层面。查询表单把校验、加载、提交与重置留在内部；表格自己管理分页、勾选、行内编辑、异步选项与刷新；动作按钮自己管理请求的加载、确认、结果提示与成功后刷新。每个组件清楚自己的数据从哪里读取、交互怎样完成、何时清理，对外只声明需要什么配置、能提供什么必要句柄。父级不再替它编排状态机，也不需要逐个传入 loading、分页参数或勾选回调。组件获得了完整的自主性，同一类交互只实现一次，在所有使用处表现一致。</p>
+<p>从数据流方向看，页面中的组件可以分成三类：</p>
 <div class="three">
   <div><h4>PRESENTATIONAL · 纯展示组件</h4><p>接收数据并渲染界面，不向上写入数据，不产生副作用。相同输入得到相同视图，易于测试与复用。描述列表、只读状态展示等属于此类。</p></div>
-  <div><h4>FIELD / FORM · 受控输入组件</h4><p>接收当前值用于展示，同时把用户输入向上传递，协议是“当前值进、变化出”。表单字段、查询表单、弹窗表单属于此类，字段间联动通过表单实例、字段依赖与变化回调表达。</p></div>
-  <div><h4>CONTAINER · 容器组件</h4><p>不承载具体业务语义，负责页面外壳、页签、栅格、折叠面板、弹窗与抽屉等结构。容器递归组合，让复杂页面由页面、区域与嵌套页面构成。</p></div>
+  <div><h4>FIELD / FORM · 受控输入组件</h4><p>接收当前值用于展示，同时把用户输入向上传递，协议是“当前值进、变化出”。校验、字段联动与加载状态留在内部，查询表单、弹窗表单与表单字段属于此类。</p></div>
+  <div><h4>CONTAINER · 容器组件</h4><p>不承载具体业务语义，负责页签、栅格、折叠面板、弹窗与抽屉等结构，把子组件与子区域组合成完整界面。</p></div>
 </div>
-<p>三类组件需要一种共同的工作方式：展示组件知道从哪里读取自己需要的数据；输入组件知道把变化写回哪里；容器组件知道如何组合子区域，并让子区域接入同一套数据环境。如果这种协作依靠逐层传参，每个中间组件都会被迫了解与自己无关的下层数据。数据驱动的引擎要求组件在统一的运行时上下文中自行获取数据、执行交互，并只对外暴露少数必要的接口。这就是组件封装问题。</p>
+<p>这三类组件以不同方式参与数据流：展示组件只读，输入组件读取并产生变化，容器组件组织数据流的结构。它们能够独立工作，前提是对外接口被压缩到最少：只暴露必要的配置、句柄与数据约定，内部实现细节不外泄。组件之间的协作通过统一的数据环境按需读取与写入，父级不再充当中间传参层。耦合被限制在少数明确合同内，组件的内部状态与生命周期可以独立演化。</p>
+<p>封装组件并非拒绝复用。表单的字段与联动建立在 ProForm 之上，表格建立在 ag-grid 之上，基础控件来自 Ant Design，状态订阅与不可变更新交给成熟库；自研代码主要集中在数据接口的收敛、生命周期的编排与统一行为的保障上。复用成熟实现，让组件把精力放在真正需要统一的边界。</p>
 
-<h2 id="s3">三、组件封装：数据驱动引擎的基础</h2>
-<p>一个由全局控制器集中计算所有状态、再把属性分发给一批被动组件的系统，也可以宣称是配置驱动，但它的配置最终必然充斥中间变量与回调接线。真正的数据驱动引擎建立在自主封装的组件之上：<strong>组件内部管理自己的状态与交互流程，对外只暴露少量必须的数据接口、配置字段与句柄</strong>。PageRuntime 中的组件遵循以下几条一致的特征。</p>
+<h2 id="s3">三、把数据驱动扩展到页面级别</h2>
+<p>组件封装消除了组件内部的重复，但一个页面仍要把查询表单、操作栏、表格、弹窗与分页逐页拼装一遍。分页、加载、请求、重置与刷新这些流程需要在组件之间共享，单靠每个组件各自自治无法避免页面层的重复。既然组件可以作为数据驱动的最小单元，页面本身也可以被视为一个更大的复合组件，数据驱动的思想于是从组件扩展到页面级别。</p>
+<p>设页面配置为 PageConfig、页面数据为 data，则页面可以写成：</p>
+<pre><code>UI = render(PageConfig, data)</code></pre>
+<p>页面配置描述页面有哪些区域、数据从哪里来、表格有哪些列、操作栏与行内有哪些操作；页面数据包含查询条件、数据源、分页、加载、勾选、错误、轮询结果以及业务草稿等。用户交互被统一理解为数据变化：提交查询改变查询条件与分页并触发取数，勾选改变选中集合，弹窗提交成功改变数据源或触发刷新。视图是这些数据变化经组件映射后的结果，交互链路统一为：</p>
+<pre><code>用户输入 → 数据变更 → 视图更新</code></pre>
+<p>页面配置与页面状态都是数据，交互是数据变化，页面作者只需描述字段、列、操作与少量特殊逻辑。查询、分页、加载、重置、成功刷新和错误提示等重复流程由运行时统一处理；同一类问题在公共层修一次，所有使用这些组件的页面同时获得正确行为。配置化的另一项收益是类型约束：页面配置是 TypeScript 对象，字段、列、动作与请求都有类型检查与补全，错误可以提前暴露在编写阶段。</p>
+<p>把页面看作复合组件之后，一个新的问题自然出现：页面中的容器区域能否再放入一个页面？从结构上看，页面由区域组成，区域本身又是一个界面单元；如果一个区域容器承载的是另一个完整页面，这个页面与它内部的区域在结构上没有任何区别。这一观察直接引出页面的递归结构。</p>
 
-<h3>3.1 接收配置，不接收搬运参数</h3>
-<p>PageRuntime 的组件属性就是各自的配置类型：<code>SearchFormConfig</code>、<code>AgTableConfig</code>、各种动作配置。页面渲染层不会把 <code>formData</code>、<code>dataSource</code>、<code>gridApi</code>、<code>polling</code>、<code>formRef</code>、<code>onFinish</code> 之类的运行时数据与回调一路传下去。组件通过运行时上下文提供的 hooks 自行订阅与写入：<code>usePageState(selector)</code> 读取当前页面状态切片，<code>usePageRuntime()</code> 取得运行时，<code>useActionContext()</code> 取得动作上下文。</p>
-<p>以查询表单为例，配置只描述字段与少量行为：</p>
-<pre><code>{
-  type: 'form',
-  columns: [
-    { dataIndex: 'keyword', title: '关键字', valueType: 'text' },
-    { dataIndex: 'status', title: '状态', valueEnum: { OPEN: '进行中', CLOSED: '已结束' } },
-  ],
-  submitText: '查询',
-  collapsible: true,
-}</code></pre>
-<p><code>SearchForm</code> 的对外属性只有 <code>columns / submitText / resetText / collapsible / defaultCollapsed / defaultExtend / onValuesChange / formProps / style</code>，其中没有 <code>loading</code>、没有 <code>dataSource</code>，也没有父级传入的提交函数。组件内部自行读取加载状态驱动按钮，提交时调用 <code>runtime.search(values)</code>，重置时调用 <code>runtime.resetSearch()</code>；它生成的 ProForm 实例会登记到 <code>runtime.handles.searchFormRef</code>，供翻页等流程读取最新查询条件。页面作者只需描述有哪些字段，不需要编排查询按钮如何与分页和请求协作。</p>
-<p>表格同样如此。表格配置声明列、数据切片键、选择与分页选项：</p>
-<pre><code>{
-  type: 'table',
-  tableKey: 'ledger-table',
-  rowKey: 'id',
-  selectable: true,
-  pagination: true,
-  columns: [
-    { dataIndex: 'id', title: '编号', width: 100 },
-    { dataIndex: 'amount', title: '金额', format: 'N2' },
-    { dataIndex: 'riskLevel', title: '风险等级', valueEnum: { R1: '低风险', R2: '中风险' } },
-  ],
-}</code></pre>
-<p><code>AgTable</code> 的对外属性只有 <code>tableKey / dataKey / columns / rowKey / title / pagination / selectable / height / className / onCellChangeRequest</code>。行数据来自运行时状态的 <code>dataSource</code>，按 <code>dataKey</code> 派生；加载中、分页、总数与选项列表都通过 <code>usePageState</code> 订阅；勾选变化由组件自己写入 <code>selectedRowsByTable[tableKey]</code>；行内编辑提交、必填校验与刷新也由组件内部完成。父级不需要传 <code>rows</code>、<code>loading</code>、<code>totals</code> 或 <code>onRowSelect</code>。</p>
+<h2 id="s4">四、页面递归结构：同一种结构的嵌套</h2>
+<p>复杂页面在结构上并不需要发明新的形态。一个页面包含查询区、操作区、数据区、详情区与操作按钮；把其中某个区域换成一组页签、一个栅格两列、一个折叠面板，或一个弹窗与抽屉，内部仍然由同样的表单、表格、展示与动作组件组成。多页签提供并列结构：同一位置容纳多个同构页面，每次展示其中一个；弹窗与抽屉提供嵌套结构：在保留当前页面的同时，于其上打开另一个完整页面。栅格列与折叠面板同样可以承载页面。内部的组件会有所区别，页面与页面的嵌套关系却属于同一种结构。</p>
+<p>从交互角度看，一个复杂页面与单个组件也没有本质差别：它接收输入数据，展示多个区域，产生数据变化。一个多页签页面像一个带切换状态的容器组件，一个弹窗页面像内嵌了另一个表单或详情组件的复合组件。复杂之处在于区域更多、层次更深，数据与交互的基本模型仍然是“数据输入、交互产生变化、视图随数据更新”。</p>
+<p>结构上的相似性带来直接的工程选择：嵌套页面不必另写一套引擎。页签中的每一页、弹窗与抽屉里的页面、栅格列与折叠面板中的页面，都使用同一份页面配置协议、同一套组件与同一个运行时来执行。一个区域声明自己承载的是另一份页面配置，引擎在需要时渲染它，并像对待外层页面一样对待它。代码复用因此从单个表单或表格，上升到整套页面定义与执行能力：页面引擎在结构上引用自身，递归地组合出任意多级页面。</p>
+<p>这种递归也保持了概念的统一。无论页面嵌套多少层，每一层都遵循相同的规则：由配置描述结构，由组件承担各自职责，由运行时管理本页状态。需要递归的理由在于每一层本质上是同一种结构的重复，而非每一层需要不同的引擎。递归让页面引擎的表达能力随嵌套层级自然扩展，而不引入新的编程模型。</p>
+<p>递归结构还有一个直接后果：每个被嵌入的页面都是一个完整页面，它需要独立请求、分页、加载、响应交互并维护自身状态。页面的执行能力因此成为整座递归结构的基础。</p>
 
-<h3>3.2 内部管理自己的状态与生命周期</h3>
-<p>交互状态与流程由最了解它们的组件自己持有。若把加载、打开、进度、异步枚举缓存等状态都上交页面，每个使用该组件的地方都要重复实现状态机和时序控制，任何一个页面遗漏一次清理或重置，行为就会不一致。组件内聚这些细节后，行为只需实现一次。</p>
-<table>
-  <thead><tr><th>组件</th><th>对外配置（必要部分）</th><th>内部管理的状态与流程</th></tr></thead>
-  <tbody>
-    <tr><td><code>SearchForm</code></td><td>columns、按钮文案、折叠配置、onValuesChange</td><td>展开 / 折叠状态、ProForm 实例与销毁清理；读取 loading；提交与重置直接调用运行时节流流程</td></tr>
-    <tr><td><code>AgTable</code></td><td>columns、tableKey、rowKey、分页与选择开关、onCellChangeRequest</td><td>未指定 tableKey 时用 <code>useId</code> 生成；ag-grid API 引用、异步枚举缓存、列定义加工；勾选同步与行数据变化时清空选择；行内编辑校验、提交、失败提示与刷新；卸载时注销表格 API</td></tr>
-    <tr><td><code>EffectButton</code></td><td>text、request、confirm / confirmText、disabled、onSuccess、refreshOnSuccess</td><td>按钮自身 loading、确认框；统一执行请求并按结果提示错误</td></tr>
-    <tr><td><code>ModalButton</code></td><td>page、shellType、beforeOpen、request、onSuccess、onFinish</td><td>open、loading、嵌套初始数据、嵌套运行时 ref；打开前计算初始数据并允许取消或覆盖，挂载嵌套页面并注册节点，确认时读取嵌套运行时最新数据源作为请求参数，关闭时卸载节点</td></tr>
-    <tr><td><code>ModalForm</code></td><td>columns、request、initialValues、setInitialValues、onValuesChange</td><td>弹窗开关、提交加载、ProForm 表单实例、动态初始值回填；每个实例以 <code>useId</code> 隔离字段 id；提交走统一动作执行</td></tr>
-    <tr><td><code>UploadButton</code></td><td>templates、accept / mimeTypes / maxCount、confirmRequest、schemaForm、uploadRequest、polling、refreshOnSuccess</td><td>弹窗开关、文件列表、阶段（确认 / 轮询 / 完成）、上传结果、进度数据、定时器与取消标记、附加表单实例；依次完成选文件、校验、附加表单、服务端确认、上传与进度轮询</td></tr>
-    <tr><td><code>BatchHandling</code></td><td>选中行来源、请求、validate 警告规则、进度轮询配置</td><td>批量发送进度、成功 / 失败条数、错误列表、完成态与连续失败提示</td></tr>
-    <tr><td><code>ReportPage</code></td><td>page、title、dataSource / dataKey、transport、initialValues、dataPool、nodeKey</td><td>创建页面运行时与数据池，注册 / 注销节点，处理 Tabs 切换重置，声明式暴露整个 <code>PageRuntime</code> 句柄</td></tr>
-  </tbody>
-</table>
-<p>这里需要区分两种状态。组件的私有交互状态——折叠与否、弹窗开关、按钮加载、上传阶段与进度——属于实现细节，留在组件内部，不进入页面配置，也不写入业务数据区。页面级的共享状态——数据源、查询条件、分页、勾选行、错误、轮询结果——由页面运行时集中持有，组件通过受控的订阅与写入接口参与，彼此保持一致。私有状态内部自治，共享状态有唯一归属，这两种处理共同构成“自己管理自己的状态”，并不矛盾。</p>
+<h2 id="s5">五、页面运行时：让每个页面独立运转</h2>
+<p>页面配置只说明了页面由什么组成，真正把静态结构与交互请求变成运行中的界面，需要页面运行时。运行时是页面级执行层：它持有页面的标准状态——查询条件、数据源、分页、加载与错误、勾选结果、轮询数据、当前页签等，负责查询、翻页、刷新、重置与轮询的流程，处理请求取消与过期响应，保证快速连续操作时新状态不会被旧结果覆盖。组件从运行时读取自己需要的状态切片，通过运行时发起查询、翻页或刷新；运行时再根据数据变化通知相关组件重新渲染。</p>
+<p>请求被统一为一种数据合同。取数与动作请求既可以用可序列化的描述声明，也可以用函数接收完整上下文后返回结果；成功与失败具有统一形态，失败得到一致的提示，成功才触发成功行为与刷新；页面数据、并行辅助数据与轮询拥有各自的取消保护。表单、表格与动作组件只关心自己的配置和交互，请求怎样发出、怎样取消、何时刷新由运行时保证一致。</p>
+<p>运行时不替代具体组件，只提供它们共享的状态与流程。查询表单、数据表格、输入控件、弹窗、上传与批量动作等，仍由已封装的组件承担；它们复用 ProComponents、ag-grid 与 Ant Design 的成熟能力，把字段联动、校验、列格式化、行内编辑、上传进度与批量确认等流程留在组件内部。组件与运行时之间只通过少数必要接口协作：表单按需暴露实例，表格按需暴露 API 并按表区分勾选结果，运行时对外只提供刷新、查询、翻页、重置与少量句柄。页面作者面对的是完整页面配置，而不是这些内部接口的拼接。</p>
+<p>有了运行时，每一个页面配置都是可独立运行的页面：它可以查询、翻页、响应动作、展示结果，也可以被嵌入别的页面成为子页面。递归结构于是从结构可能变成可运行的能力。然而，只要页面里嵌着另一个页面，或者一个页面同时包含多个可交互区域，数据就不再只属于单个页面内部：父页面、子页面、兄弟页面、弹窗与孙页面之间会出现跨层的读取与修改。页面的运行能力越完整，跨层数据协作的问题就越突出。</p>
 
-<h3>3.3 只暴露必需的接口与句柄</h3>
-<p>除了配置字段，组件之间需要的协作被压缩成极少数明确接口：</p>
-<ul>
-  <li><strong>表单实例：</strong>查询表单把 ProForm 实例登记到 <code>runtime.handles.searchFormRef</code>，卸载时清空。翻页、刷新等运行时流程可以直接读取最新表单值，无需经过父组件。</li>
-  <li><strong>表格句柄与选择范围：</strong>表格通过 <code>runtime.handles.registerTableApi(tableKey, api)</code> 登记 ag-grid API，<code>getGridApi(tableKey?)</code>、<code>getSelectedRows(tableKey?)</code> 按显式 key、首个注册的主表等规则解析。勾选行以 <code>selectedRowsByTable[tableKey]</code> 存储，多张表互不干扰；行内动作通过 <code>ActionScopeProvider(record, tableKey)</code> 获得当前行与所属表格，工具栏动作使用主表范围。</li>
-  <li><strong>动作上下文：</strong>全部动作组件只通过 <code>useActionContext()</code> 获取同一个 <code>ActionRequestContext</code>，其中包含 <code>arg / formData / dataSource / listData / record / selectedRows / tableKey / gridApi / formRef / polling / refresh / runtime / dataPool / path</code>。动作组件不需要为每个字段声明一个属性。成功策略也统一：<code>onSuccess</code> 只在请求成功后调用，<code>refreshOnSuccess</code> 显式控制是否刷新，执行过程集中在 <code>runAction</code>。</li>
-  <li><strong>数据池入口：</strong>公共 <code>PageDataPool</code> 只暴露 <code>getState / subscribe / update / getRuntime</code> 四个键；组件公共 hooks 只保留 <code>usePageDataPool / useDataPoolState / usePageNodePath</code>。节点注册、注销、运行时绑定是模块内部函数，不从包入口导出。页面作者平常只接触读、写两个概念。</li>
-</ul>
-<p>接口的边界划在“必要的数据与句柄”上，而不是“组件内有什么就暴露什么”。暴露越少，组件越能自主演进内部实现；只要配置合同与少量句柄稳定，内部的分页布局、校验顺序、定时器管理都可以调整而不影响使用方。这是组件封装能够长期维持的原因。</p>
-
-<h3>3.4 复用成熟组件，差异集中在协议与编排</h3>
-<p>封装并不意味着所有东西都自己实现。表单复用 ProComponents 的 <code>BetaSchemaForm</code>，获得完整字段类型、校验、布局与联动能力；表格复用 ag-grid 37，获得虚拟滚动、列模型与单元格编辑；弹窗、抽屉、上传、确认框来自 Ant Design；数据订阅交给 Zustand，不可变更新交给 Immer。PageRuntime 的组件代码主要处理配置适配、生命周期编排与统一上下文：把精简字段与完整 ProForm 列互转，把 <code>valueEnum</code> 与 <code>format</code> 接入列定义，把行内编辑接入统一请求，把异步枚举、确认与轮询接入动作合同。成熟组件保证底层质量，自研部分集中在真正需要统一的地方。</p>
-
-<h3>3.5 封装标准</h3>
-<p>一个符合数据驱动引擎要求的组件应当满足：它知道自己需要的数据从哪里读取，能够独立完成自身的交互流程，自己处理加载、失败与清理，只对外暴露业务必需的配置、最小句柄与统一回调合同。满足这一点，页面协议才能保持简洁，运行时才能集中管理真正的共享流程，后续的数据池才可以作为组件协作的底层通道而不破坏已有封装。</p>
-
-<h2 id="s4">四、页面协议与递归结构</h2>
-<h3>4.1 PageConfig 与 ReportPage</h3>
-<p>页面由 <code>PageConfig</code> 描述，<code>ReportPage</code> 接收单页或页面数组（数组渲染为 Tabs）。核心类型如下：</p>
-<pre><code>export type PageConfig = {
-  name?: string
-  title?: string                 // Tabs 数组中的页签标题
-  request?: ActionRequest        // 页面取数：描述对象或函数
-  requestList?: ActionRequest[]  // 并行辅助数据（如选项枚举）
-  polling?: PollingConfig        // intervalMs / request / onData
-  content: ContentConfig[]
-}
-
-export type ReportPageProps = {
-  title?: string[]
-  page: PageConfig | PageConfig[]
-  dataSource?: unknown           // 外部数据入口（父级显式传入）
-  dataKey?: string               // 从 dataSource 切片的键
-  transport?: RequestTransport   // 页面级传输层；嵌套页面继承
-  initialValues?: Record&lt;string, unknown&gt; // root 节点 values 初始值
-  dataPool?: PageDataPool        // 显式共用同一棵数据树
-  nodeKey?: string               // 根节点路径，默认 'root'
-  tabProps?: Record&lt;string, unknown&gt;
-  pageStyle?: CSSProperties
-}</code></pre>
-<p><code>PageConfig</code> 只描述结构与意图：有哪些内容、如何取数、如何分页、是否轮询。<code>ReportPage</code> 负责外壳、Tabs 与运行时提供；具体内容由 <code>Report</code> 按 <code>content</code> 分发到组件。</p>
-
-<h3>4.2 内容节点</h3>
-<p><code>ContentConfig</code> 按 <code>type</code> 判别为 8 种节点：</p>
-<table>
-  <thead><tr><th>type</th><th>渲染组件</th><th>作用</th></tr></thead>
-  <tbody>
-    <tr><td><code>'form'</code></td><td><code>SearchForm</code></td><td>查询表单，基于 ProComponents BetaSchemaForm；提交走 <code>runtime.search</code>，重置走 <code>runtime.resetSearch</code></td></tr>
-    <tr><td><code>'table'</code></td><td><code>AgTable</code></td><td>数据表格：列、枚举、格式化、异步枚举、行内编辑、BetaSchemaForm 单元格、分页与勾选</td></tr>
-    <tr><td><code>'rowComponents'</code></td><td><code>RowComponents</code></td><td>操作栏，按 <code>left / right</code> 渲染 <code>ActionConfig</code></td></tr>
-    <tr><td><code>'descriptions'</code></td><td><code>ProDescriptions</code></td><td>描述列表；数据取页面 <code>dataSource</code> 或按 <code>dataKey</code> 切片，支持简写 <code>fields</code> 或原生 <code>columns</code></td></tr>
-    <tr><td><code>'gridLayout'</code></td><td><code>GridLayout</code></td><td>栅格布局；<code>columns[].page</code> 嵌套 <code>ReportPage</code>，可带 <code>dataKey</code></td></tr>
-    <tr><td><code>'newCollapse'</code></td><td><code>NewCollapse</code></td><td>折叠面板；<code>panels[].page</code> 嵌套页面，支持 <code>defaultOpen</code> 与 <code>dataKey</code></td></tr>
-    <tr><td><code>'divider'</code></td><td>antd Divider</td><td>分隔线</td></tr>
-    <tr><td><code>'node'</code></td><td>自定义 React 节点</td><td><code>render(ctx)</code> 接收 <code>{ dataSource, formData }</code>，是高级 React 扩展入口</td></tr>
-  </tbody>
-</table>
-
-<h3>4.3 递归组合</h3>
-<p><code>ModalButton.page</code>、<code>GridLayout.columns[].page</code>、<code>NewCollapse.panels[].page</code> 的类型都是 <code>PageConfig | PageConfig[]</code>：弹窗、抽屉、栅格列、折叠面板内部继续使用完整的页面协议。Tabs 则把一个 <code>PageConfig</code> 数组作为一个页面的多个页签。于是一个页面包含区域、区域包含页面、页面再包含区域，结构可以任意嵌套。</p>
-<pre><code>{
-  type: 'ModalButton',
-  text: '查看明细',
-  shellType: 'modal',           // 'modal' | 'drawer'
-  page: {
-    name: 'detail',
-    content: [
-      { type: 'descriptions', columns: [ /* ... */ ] },
-      { type: 'table', columns: [ /* ... */ ] },
-    ],
-  },
-}</code></pre>
-<p>对嵌套页面最初的数据协作方式是显式入口：<code>GridLayout</code> 与 <code>NewCollapse</code> 把父级当前的可序列化或只读数据通过 <code>dataSource</code> 传给子页，子页按 <code>dataKey</code> 切片；需要把子页内的变化通知父级时，由动作的 <code>onSuccess</code> 或业务回调完成。对于“列表 → 明细”的简单向下取数，或一次操作后通知父级刷新，这种显式入口清晰而直接。</p>
-<p>由此可以看清这一阶段的成果与边界：引擎在结构上已经具备组合任意多级页面的能力，单页的请求、分页、表单、表格与动作也各有统一实现；但跨页面的数据仍然只靠显式 props 与回调连接。结构能力先于数据协作能力成熟，后者随后成为新的核心问题。</p>
-
-<h2 id="s5">五、运行时与单页数据流</h2>
-<h3>5.1 总体架构</h3>
-<p>PageRuntime 的分层如下，展示从页面配置到运行时、组件与数据池的关系：</p>
-<div class="diagram">PageConfig
-  ├─ name / title / request / requestList / polling / content
-  └─ ReportPage            页面壳：PageContainer、Tabs、数据池节点注册、ref 暴露 PageRuntime
-       ├─ PageDataPool     层级数据池（根创建/嵌套继承；nodes[path].state + values）
-       │    └─ Immer update → Zustand 通知（getState / subscribe / update / getRuntime）
-       ├─ PageRuntime      页面运行时：refresh / search / changePage / resetSearch、handles
-       │    └─ runtime.store 是所在节点 state 的 StoreApi 适配器
-       ├─ Report           内容分发 + 取数 / requestList / polling 生命周期 + 错误条
-       │    ├─ SearchForm / ModalForm   ProComponents BetaSchemaForm + 字段联动适配
-       │    ├─ AgTable                  ag-grid 37 + valueEnum / format / 行内编辑 / BetaSchemaForm 单元格
-       │    ├─ RowComponents / ActionCell → ActionRenderer → 7 个动作组件
-       │    ├─ GridLayout / NewCollapse / ModalButton → 嵌套 ReportPage（自动继承数据池）
-       │    └─ ProDescriptions / Divider / node（自定义 React 节点）
-       ├─ executeRequest   描述对象 / 函数请求 → RequestResult；RequestTransport（fetch / mock）
-       └─ validatePageConfig / JSON Schema；编辑器复用同一份 PageConfig 与 ReportPage</div>
-<table>
-  <thead><tr><th>模块</th><th>职责</th><th>主要文件</th></tr></thead>
-  <tbody>
-    <tr><td>ReportPage</td><td>PageContainer / Tabs；创建或继承 PageDataPool 并注册节点；暴露 PageRuntime；页面级 transport；销毁清理</td><td><code>src/components/ReportPage/index.tsx</code></td></tr>
-    <tr><td>Report</td><td>按 content 分发；配置 PageController、取数 / 轮询生命周期、错误条、数据路径上下文</td><td><code>src/components/Report/index.tsx</code></td></tr>
-    <tr><td>PageRuntime + store</td><td>页面动作、请求取消与序列保护、requestList、handles；runtime.store 适配数据池节点 state</td><td><code>src/runtime/store.tsx</code>、<code>types.ts</code></td></tr>
-    <tr><td>PageDataPool</td><td>UI 同构节点树、state + values、Immer update、内部注册 / 注销 / 运行时绑定</td><td><code>src/runtime/dataPool.tsx</code></td></tr>
-    <tr><td>请求层</td><td>ActionRequest 两种形态、executeRequest、RequestResult、RequestTransport</td><td><code>src/runtime/request.ts</code></td></tr>
-    <tr><td>表单</td><td>精简字段 / ProForm 列适配、动态 options、字段级请求兼容；BetaSchemaForm</td><td><code>src/components/forms/formSchema.ts</code>、<code>SearchForm</code>、<code>actions/ModalForm.tsx</code></td></tr>
-    <tr><td>表格与动作</td><td>ag-grid 37 封装；ActionRenderer 与注册表；七个动作；GridLayout / NewCollapse 嵌套页面</td><td><code>src/components/AgTable/index.tsx</code>、<code>src/components/actions/*</code></td></tr>
-    <tr><td>校验与编辑器</td><td>可序列化校验、JSON Schema；递归结构树、属性表单、实时预览、撤销重做</td><td><code>src/runtime/validation.ts</code>、<code>schema/</code>、<code>src/editor/</code></td></tr>
-  </tbody>
-</table>
-
-<h3>5.2 请求是统一的数据合同</h3>
-<p>请求的结果只有成功与失败两种形态：</p>
-<pre><code>type RequestResult&lt;T = unknown&gt; =
-  | { ok: true; data: T }
-  | { ok: false; error: unknown; message?: string }
-
-type RequestDescriptor = {
-  url: string | ((ctx: ActionRequestContext) =&gt; string)
-  method?: string
-  headers?: Record&lt;string, string&gt; | ((ctx: ActionRequestContext) =&gt; Record&lt;string, string&gt;)
-  query?: Record&lt;string, unknown&gt; | ((ctx: ActionRequestContext) =&gt; Record&lt;string, unknown&gt;)
-  body?: unknown | ((ctx: ActionRequestContext) =&gt; unknown)
-  responseType?: 'json' | 'blob' | 'text'
-  transform?: (data: unknown, ctx: ActionRequestContext) =&gt; unknown
-}
-
-type ActionRequest&lt;T = unknown&gt; = RequestDescriptor | RequestFunction&lt;T&gt;</code></pre>
-<p><code>executeRequest(request, ctx, { signal, transport })</code> 统一处理两种形态：描述对象根据上下文解析 URL、请求头、查询参数与请求体；函数请求收到同一份完整上下文。传输异常被归一化为失败结果，不向组件抛异常。因此请求成功判断、错误提示与后续刷新在所有组件中遵循同一规则。</p>
-<p><code>RequestTransport = (url, options) =&gt; Promise&lt;Response&gt;</code> 把“如何发送请求”与页面协议解耦。默认实现基于 <code>fetch</code>；演示环境通过注入本地 mock 传输层运行，编辑器预览使用独立的页面级传输层而不替换全局实现，嵌套页面自动继承父级的传输层。Blob 响应会把 <code>Content-Disposition</code> 解析出的文件名挂在 Blob 上，下载动作据此回退取名。</p>
-
-<h3>5.3 PageRuntime 与单页数据流</h3>
-<p>每个页面拥有独立的 <code>PageRuntime</code>，管理请求、分页、轮询与取消保护。页面标准状态 <code>PageState</code> 包括 <code>activeTabKey / loading / dataSource / listData / totalCount / pagination / formData / selectedRowsByTable / pollingData / pollingRunning / error</code>。取数流程分为以下环节：</p>
-<ul>
-  <li><code>Report</code> 把页面配置转换成 <code>PageController</code>（<code>request / requestList / polling / defaultPageSize / usePagination</code>），交给 <code>runtime.configure</code>；</li>
-  <li>查询表单提交调用 <code>runtime.search(values)</code>：写入 <code>formData</code>，把 <code>pagination.page</code> 归零，然后取数；</li>
-  <li><code>fetchPage</code> 先中止上一个在途请求并分配序列号，再调用 <code>executeRequest</code>。过期响应按 abort 与序列号丢弃，新状态不会被旧响应覆盖；</li>
-  <li>成功时写入 <code>dataSource</code>、<code>totalCount</code>，清空 <code>error</code> 并结束加载；失败时写入错误信息并结束加载，由页面顶部错误条展示；</li>
-  <li><code>requestList</code> 与主请求解耦，拥有独立的取消与序列保护，结果进入 <code>listData</code>，失败写入错误；</li>
-  <li><code>polling</code> 由 <code>Report</code> 驱动：结果写入 <code>pollingData / pollingRunning</code>，页面隐藏时暂停、重新可见时恢复，卸载或替换页面时取消；</li>
-  <li>Tabs 切换调用 <code>resetPageData({ activeTabKey })</code>，清理上一页数据并保留新页签键；<code>Report</code> 卸载只释放“当前仍是自己的” controller（<code>releaseController(expected)</code>），避免旧页面的延迟清理影响新页面的请求。</li>
-</ul>
-<p><code>ReportPage</code> 的 ref 直接暴露整个 <code>PageRuntime</code>。对外命令保持少量：<code>refresh(options?)</code>（可重置页码或重跑 <code>requestList</code>）、<code>search(values?)</code>、<code>resetSearch()</code>、<code>changePage(page, pageSize)</code>；<code>handles</code> 提供表单实例引用、按 <code>tableKey</code> 读取的 <code>getGridApi</code> / <code>getSelectedRows</code> 与轮询句柄。组件与业务动作通过 <code>usePageRuntime / usePageState / usePageActions / useActionContext</code> 使用同一个运行时，不经过属性传递。</p>
-<p>至此，单页面的常见问题已有统一解法：查询与重置、分页与总数、加载与错误、请求取消、轮询、表单与表格句柄、行内选择。引擎可以稳定支撑大量简单表单表格页面，同时其递归结构保留了向多级页面扩展的能力。下面先介绍这些能力在表单、表格与动作组件上的具体表现。</p>
-
-<h2 id="s6">六、表单、表格与统一动作</h2>
-<h3>6.1 表单</h3>
-<p><code>SearchForm</code> 与 <code>ModalForm</code> 基于 ProComponents 3 的 <code>BetaSchemaForm</code>，列配置类型是精简的 <code>FormFieldConfig</code> 与完整 <code>ProFormColumnsType</code> 的联合 <code>FormColumnConfig</code>。精简写法适合可序列化配置与编辑器，完整写法保留全部高级回调与类型。表单支持：</p>
-<ul>
-  <li><code>onValuesChange(changed, values, formRef, datas, ctx)</code> 与 <code>formRef.setFieldsValue</code> 实现字段联动，例如选中一项后回填其他字段；</li>
-  <li><code>valueEnum(datas)</code> 从 <code>requestList</code> 的 <code>listData</code> 生成选项；<code>fieldProps(form)</code>、<code>formItemProps(form)</code> 按字段值动态设置禁用、清空与必填；<code>dependencies</code> 表达字段依赖；</li>
-  <li><code>setInitialValues(values, ctx)</code> 在弹窗打开前异步计算初始值；<code>initialValues</code> 与列级 <code>initialValue</code> 统一合并，避免 ProForm 的多初值冲突；</li>
-  <li>精简字段的 <code>options</code> 解析函数在挂载时以及已提交的 <code>formData / listData / dataSource / record</code> 变化时重新解析，使下拉选项随查询条件与数据更新；</li>
-  <li><code>onValuesChange</code> 回调中的 <code>datas</code> 与 <code>ctx.listData</code> 一致；字段级旧请求对象在选项加载适配层兼容，新请求统一使用 <code>ActionRequest</code>；</li>
-  <li>每个 <code>ModalForm</code> 实例用 <code>useId()</code> 生成唯一表单名，多个弹窗表单不会因字段 id 相同而串值。</li>
-</ul>
-
-<h3>6.2 表格层 AgTable</h3>
-<p><code>AgTable</code> 基于 ag-grid 37 community + react 封装，把常用列配置与 <code>tableKey</code>、<code>ActionScope</code>、数据池路径统一融合：</p>
-<ul>
-  <li><strong>列与格式化：</strong><code>dataIndex / title / width / align</code>；<code>valueEnum</code> 接受对象、Map 或 options 数组，把值显示为标签并用于筛选与下拉编辑；<code>format</code> 支持日期时间（<code>date / time / dateTime</code>）、数值（<code>N / N2 / N4 / N6</code>）、百分比（<code>N2% / N%100 / N2%100 / N4%100 / N6%100</code>）、货币（<code>N2￥ / N4￥ / N6￥</code>）与千分位（<code>NK2 / NK4 / NK6 / NK2CNY / NK4CNY / NK6CNY</code>）；</li>
-  <li><strong>异步枚举：</strong>列上的 <code>request / optionRequest</code> 通过统一请求层加载，结果合并进 <code>valueEnum</code> 与下拉编辑器，加载缓存保存在组件内部；</li>
-  <li><strong>行内编辑：</strong><code>editable: boolean | ({ data, value }) =&gt; boolean</code>、<code>valueType: 'text' | 'select' | 'number' | 'date'</code>、<code>required</code>、<code>fieldProps</code>；配置 <code>onCellChangeRequest</code> 时启用 <code>readOnlyEdit</code>，<code>onCellEditRequest</code> 检查必填，调用 <code>executeRequest(onCellChangeRequest, { ...ctx, arg: { data, field, newValue, oldValue } })</code>，成功后刷新当前页，失败提示并保留原值；</li>
-  <li><strong>自定义单元格：</strong><code>render(value, ctx)</code> 的第二参数包含 <code>record / rowIndex / data / formatValue / datas / onFinish</code>；<code>cellRenderer: 'BetaSchemaForm'</code> 用 <code>cellRendererParams(ctx)</code> 返回 ProForm 配置，<code>ctx</code> 包含 <code>data / record / onFinish / refresh / datas / ctx / gridApi</code>，提交成功后调用 <code>ctx.onFinish()</code> 刷新；</li>
-  <li><strong>分页与选择：</strong>关闭 ag-grid 自带分页，由组件渲染分页条并同步 <code>pagination</code>；<code>selectable</code> 使用 multiRow + checkbox + <code>enableClickSelection: false</code>，选中行按 <code>selectedRowsByTable[tableKey]</code> 分桶；行数据变化时清空选择并清理表格 API；</li>
-  <li><strong>动作列：</strong>操作列的 <code>actions</code> 与工具栏共用 <code>ActionRenderer</code>，行内通过 <code>ActionScopeProvider(record, tableKey)</code> 提供上下文，路径带 <code>rows[rowKey]/columns[col].actions[i]</code>，保证不同行的嵌套弹窗是不同数据节点。</li>
-</ul>
-
-<h3>6.3 统一动作体系</h3>
-<p>工具栏动作与表格行内动作共用 <code>ActionRenderer</code> 与注册表。每个动作以 <code>type</code> 判别：</p>
-<pre><code>type ActionConfig =
-  | EffectButtonConfig | ModalButtonConfig | ModalFormConfig
-  | DownloadExcelConfig | DropdownButtonConfig
-  | UploadButtonConfig | BatchHandlingConfig</code></pre>
-<p>所有动作共享 <code>ActionBehavior</code>：<code>onSuccess(result, ctx)</code> 只在请求成功后调用；<code>refreshOnSuccess</code> 默认关闭，成功后的刷新由 <code>runAction</code> 统一执行；失败统一提示、不调用成功回调、不刷新。复杂场景可以用 <code>defineAction&lt;EffectButtonConfig&lt;Result&gt;&gt;({...})</code> 与 <code>defineRequest&lt;Arg, Result&gt;((ctx) =&gt; ...)</code> 保留强类型。七种动作覆盖中后台的核心交互：</p>
-<ul>
-  <li><strong>EffectButton：</strong>带请求的按钮。点击后进入组件内部 loading，调用 <code>runAction(request, ctx, arg)</code>；支持 <code>confirm / confirmText</code>（Popconfirm）、<code>danger</code>、<code>buttonProps</code>、<code>disabled(ctx)</code>。没有请求的确认或函数式交互也能工作。</li>
-  <li><strong>ModalButton：</strong>弹窗或抽屉嵌套页面。打开前按显式 <code>dataSource</code>、当前行 <code>record</code> 或页面 <code>dataSource</code> 计算初始数据，<code>beforeOpen(ctx)</code> 可返回取消或覆盖数据；随后按 <code>shellType</code> 打开 Modal / Drawer，内部渲染嵌套 <code>ReportPage</code>，自动继承数据池并在动作路径 <code>/page</code> 注册节点；确认时读取嵌套运行时最新的 <code>store.getState().dataSource</code> 作为请求参数，成功后关闭并触发回调，失败保持打开并提示；关闭即注销子树。</li>
-  <li><strong>ModalForm：</strong>ProComponents BetaSchemaForm 弹窗表单；支持初始值、异步初始值、字段联动、动态枚举、禁用谓词、<code>modalProps / buttonProps</code>；提交走 <code>runAction</code>。表单实例与打开状态完全由组件内部管理。</li>
-  <li><strong>UploadButton：</strong>模板下载、文件类型 / 数量 / 大小校验、简单确认、<code>confirmRequest</code> 服务端二次确认（可自定义内容与禁用确定）、附加 ProForm <code>schemaForm</code>、<code>uploadRequest</code> 上传、<code>polling</code> 进度轮询与结果展示；确认、轮询、完成三个阶段的状态机在组件内部。</li>
-  <li><strong>DownloadExcel：</strong>普通导出或下载前 ProForm 表单；<code>beforeDownload(ctx)</code> 可取消或改写参数；文件名优先级为显式 <code>fileName</code> → <code>getFilename</code> → 响应头 <code>Content-Disposition</code>；<code>preview</code> 在新窗口打开。</li>
-  <li><strong>DropdownButton：</strong>下拉命令项与下载项，<code>item.arg</code> 覆盖主参数，每一项复用对应动作的执行合同。</li>
-  <li><strong>BatchHandling：</strong>未勾选时禁用；<code>validate</code> 返回非空警告数组时弹出确认；进度轮询展示发送 / 成功 / 失败条数、错误列表、完成态与连续失败提示。</li>
-</ul>
-<p>这七个动作共享同一份上下文、同一套请求结果与成功策略、同一套数据路径规则，构成一组上层能力，而非彼此孤立的弹窗或按钮代码。它们的复杂度——异步时序、取消、确认、轮询、嵌套运行时读取——都被封装在组件内部；对外只需要一份动作配置。</p>
-
-<h2 id="s7">七、多级页面与跨层数据难题</h2>
-<p>页面协议支持递归之后，引擎的表达能力发生了质的变化。一个页面可以包含这样的结构：根页面有工具栏，工具栏中的 <code>ModalButton</code> 打开一个弹窗页面；根页面有 <code>GridLayout</code>，栅格两列各嵌入一个子页面；子页面 A 内用 <code>NewCollapse</code> 嵌入孙页面；表格行内的动作按钮再打开各自的行内弹窗。结构可以继续向下延伸，每一层都是完整的 <code>ReportPage</code>，拥有自己的运行时、查询、表格与动作。</p>
+<h2 id="s6">六、多级页面与跨层数据难题</h2>
+<p>页面协议支持递归之后，引擎的表达能力发生了质的变化。一个页面可以包含这样的结构：根页面有工具栏，工具栏中的弹窗动作打开一个弹窗页面；根页面用栅格布局，两列各嵌入一个子页面；子页面 A 内用折叠面板嵌入孙页面；表格行内的动作按钮再打开各自的行内弹窗。结构可以继续向下延伸，每一层都是完整的页面，拥有自己的运行时、查询、表格与动作。</p>
 <p>简单嵌套时，数据通过显式通道流动即可：父级把 <code>dataSource</code> 传给子页并用 <code>dataKey</code> 切片；子页动作成功后通过回调通知父级刷新；子页的请求与状态保持独立。对于列表与明细、表单与确认这类边界清晰的上下游关系，这种设计自然且可预测。若需要跨模块共享状态，另一种直观做法是建立一个扁平的全局对象，以 key 存放共享值，任何组件直接读写。</p>
 <p>当页面结构能任意嵌套，业务对数据协作的要求也随之提高。Gallery 的跨层级示例概括了实际会遇到的操作：</p>
 <ul>
@@ -371,14 +159,14 @@ type ActionRequest&lt;T = unknown&gt; = RequestDescriptor | RequestFunction&lt;T
 <p>这些需求用显式传参与回调表达时，会迅速复杂化。父写孙需要把数据或 setter 一路传到孙页，中间层携带大量与自己无关的 props；兄弟页面之间不能直接通信，只能先冒泡到公共祖先再向下分发；子写根需要一串回调或 ref 命令式调用，刷新顺序与竞态散落在各层。扁平全局对象绕开了层级传递，却丢掉了数据归属：不同页面可能使用同名 key，无法判断一个字段属于哪个页面，页面标准状态与业务草稿混在一起，也无法随 UI 子树的开合自动创建与销毁。事件总线能解除发送者与接收者的直接依赖，但状态放在哪里、由谁修改、修改后影响谁仍然没有统一答案。</p>
 <p>问题的实质可以归纳为一句话：<strong>结构递归已经让页面能够表达任意深度的层级，数据模型却仍停留在单页或扁平层次，表达能力不匹配。</strong>只要页面能够多级组合，数据就必然需要跨层读写；靠增加回调、约定 key 或中间状态去弥补，只是把模型缺失的代价转移到每个业务页面。解决办法在于建立一种与 UI 结构同构的数据模型，把传参写得更好并不能消除层级本身带来的协调成本：数据按相同的层级组织，任意层级可按地址访问，修改有统一通道，变化有精确传播，生命周期与页面子树一致。层级数据池正是沿着这个方向提出的。</p>
 
-<h2 id="s8">八、层级数据池 PageDataPool</h2>
-<h3>8.1 与 UI 同构的数据树</h3>
+<h2 id="s7">七、层级数据池 PageDataPool</h2>
+<h3>7.1 与 UI 同构的数据树</h3>
 <p>UI 本身是一棵树，数据也可以是一棵同构的树。PageDataPool 让每个页面或嵌套页面在数据树上拥有一个节点，节点路径由其在 UI 中的位置自动生成：</p>
 <pre><code>UI 树                                     数据池树
-ReportPage(root)                         root
- ├─ RowComponents                          ├─ content[2]/left[1]/page         （ModalButton 弹窗）
- │   └─ ModalButton → ReportPage           ├─ content[3]/columns[0]          （子页 A）
- ├─ GridLayout                             │   └─ content[1]/panels[0]       （NewCollapse 孙页）
+页面(root)                                 root
+ ├─ 工具栏                                ├─ content[2]/left[1]/page         （弹窗页面）
+ │   └─ 弹窗动作 → 嵌套页面                ├─ content[3]/columns[0]          （子页 A）
+ ├─ 栅格布局                               │   └─ content[1]/panels[0]       （折叠面板中的孙页）
  │   ├─ 子页 A                             └─ content[3]/columns[1]          （兄弟子页 B）
  │   └─ 子页 B
  └─ ...</code></pre>
@@ -403,11 +191,11 @@ export type PageDataPoolState = {
 <p>路径来自 URL 式的 UI 位置：根为 <code>nodeKey ?? 'root'</code>；内容项为 <code>content[i]</code>；栅格列为 <code>columns[i]</code>；折叠面板为 <code>panels[i]</code>；操作栏左右动作为 <code>left[i]</code>、<code>right[i]</code>；弹窗嵌套页为 <code>/page</code>；表行动作带行主键与列 / 动作下标：<code>rows[rowKey]/columns[col].actions[i]</code>。行主键缺省时退回行索引，保证不同行的同名弹窗是不同节点。节点同时保存 <code>parentPath / children / kind / title</code>，整棵树可以遍历、定位与订阅。</p>
 <div class="callout"><b>结构、地址与生命周期统一</b><p>数据属于哪个页面由节点决定，数据在哪里由路径决定，数据何时存在由 UI 子树的挂载与卸载决定。页面结构就是数据地图，父子关系就是数据关系。</p></div>
 
-<h3>8.2 单一数据真相与生命周期</h3>
-<p>根 <code>ReportPage</code> 创建数据池，嵌套 <code>ReportPage</code> 自动继承；显式传入 <code>dataPool</code> 与唯一 <code>nodeKey</code> 可让多个根页面共用一棵树。每个 <code>ReportPage</code> 在 <code>useLayoutEffect</code> 中注册节点并绑定运行时：layout effect 从子到父执行，子节点可能先于父节点注册，注册逻辑会把已经指向本路径的节点收为 <code>children</code>，父节点随后注册时再完成关系；卸载或弹窗关闭时递归注销整个子树。React StrictMode 的 setup → cleanup → setup 用 mount token 与运行时身份校验，异步微任务中的注销只在节点仍属于当前实例时执行，避免误删。</p>
+<h3>7.2 单一数据真相与生命周期</h3>
+<p>根页面创建数据池，嵌套页面自动继承；显式传入 <code>dataPool</code> 与唯一 <code>nodeKey</code> 可让多个根页面共用一棵树。每个页面在布局副作用（<code>useLayoutEffect</code>）中注册节点并绑定运行时：layout effect 从子到父执行，子节点可能先于父节点注册，注册逻辑会把已经指向本路径的节点收为 <code>children</code>，父节点随后注册时再完成关系；卸载或弹窗关闭时递归注销整个子树。React StrictMode 的 setup → cleanup → setup 用 mount token 与运行时身份校验，异步微任务中的注销只在节点仍属于当前实例时执行，避免误删。</p>
 <p>页面运行时 <code>runtime.store</code> 是所在节点 <code>state</code> 的 StoreApi 适配器，状态只有一份。页面内部通过运行时动作修改 <code>state</code>，外部通过数据池修改任意节点的 <code>state</code> 或 <code>values</code>，最终进入同一条更新通道；订阅该节点 <code>state</code> 的表单、表格、描述列表与自定义组件随之更新。页面运行时负责的业务生命周期——请求、分页、轮询、错误——与数据池负责的结构、寻址、共享数据各司其职，又通过适配器合为一体。</p>
 
-<h3>8.3 最小公共接口与自然修改</h3>
+<h3>7.3 最小公共接口与自然修改</h3>
 <p>数据池的公共接口只有四个键：</p>
 <pre><code>export type PageDataPool = {
   getState(): PageDataPoolState
@@ -431,7 +219,7 @@ pool.update((draft) =&gt; {
 <p>这里有一个重要的接口选择：数据池没有 <code>setNodeValue / patchNodeState / setNodeDataSource</code> 之类按字段或按节点类型逐项包装的方法。原因在于节点数据形状自由，业务扩展数据可以有任意深度的结构，每增加一种数据形态或操作都需要新增方法，公共 API 会不断膨胀并反过来限制数据模型。选择只保留“读整棵树、订阅、统一更新、取运行时”四个入口后，由 Immer draft 承载一切赋值方式，由路径承载一切定位，公共概念极少而表达能力完整。Immer 的输出默认冻结，状态不能从订阅回调中绕过更新通道直接修改；异步逻辑先 <code>await</code>，拿到结果后再进入同步的 <code>update</code>。</p>
 <p>Selector 约定返回树中已有的对象引用或原始值，派生计算放在组件渲染阶段；配合结构共享，未涉及的节点不触发多余重渲染。跨页面命令通过 <code>pool.getRuntime(path)</code> 取得目标页面的 <code>PageRuntime</code> 后调用其 <code>refresh / search / changePage</code>，不需要专门为数据池再包装一套远程命令接口。</p>
 
-<h3>8.4 联动变成显式的数据链</h3>
+<h3>7.4 联动变成显式的数据链</h3>
 <p>用这个模型重写多级联动时，跨层关系直接落到路径与赋值上。原型中的复杂操作可以写成：父级读取根和孙页的长链数据用于请求，成功后在一个 <code>update</code> 中同时写回根节点的审批状态、孙页的业务备注与动作结果；父级 <code>replace</code> 子页 B 的 <code>state.dataSource</code> 时，子页 B 的表格因节点 state 引用变化而自动刷新；弹窗节点随打开注册、随关闭注销，其中的修改与父级共享同一棵树。</p>
 <p>与逐层传参相比，数据链是线性、显式、可阅读的：谁读哪个节点、谁写哪个节点、哪些组件订阅该节点，全部能在路径上找到。增加一个联动区域，只需让新区域成为节点并由相应动作写入；删除一个联动，只删除对应写入；中间容器不必知道自己承载了哪些跨层数据。与扁平全局对象相比，数据仍有明确归属，节点随 UI 子树生灭，页面标准状态与业务草稿各有其位，同名 key 不会跨页冲突。</p>
 <p>结构共享与按节点订阅还保证了这一模型的可扩展性：更新不相关节点的数据不会改变表格所在节点 <code>state</code> 的引用，订阅该节点的表格不会被通知。性能基准（AMD Ryzen 7 9700X、31GB、Node 22、本地 headless Chromium；浏览器端从按钮处理开始，经 Immer update 与 React 渲染到 layout effect，不包含绘制与网络）给出如下结果：</p>
@@ -449,17 +237,17 @@ pool.update((draft) =&gt; {
 </table>
 <p>数据层更新无关共享值时耗时与行数基本无关；浏览器端 1000 到 10000 行也保持在约 1 ms，原因是节点 <code>state</code> 引用未变，表格运行时订阅者没有被通知。修改一行或 100 行会触发 AgTable 重新渲染，约 2.3–2.7 ms 到 layout effect，Immer 本身成本很小。基准脚本位于 <code>bench/data-pool.perf.mjs</code> 与 <code>tests/perf*.tsx</code>，可用 <code>npm run perf</code> 重跑，口径与完整数据见 <code>docs/performance.md</code>。Gallery 的 <code>?demo=cross-level</code> 把整棵节点树渲染在页面上，覆盖上述跨层操作的 13 项 e2e 检查全部通过。</p>
 
-<h2 id="s9">九、组件、运行时与数据池的协作</h2>
+<h2 id="s8">八、组件、运行时与数据池的协作</h2>
 <p>数据池并不是一个要求组件改写成另一套写法的全局 store。它建立在既有的组件封装与运行时契约之上，只替换页面状态与跨层数据的承载方式，因此组件封装的良好特征得以保留。</p>
-<h3>9.1 运行时适配器与组件接口</h3>
+<h3>8.1 运行时适配器与组件接口</h3>
 <ul>
   <li><code>runtime.store</code> 是数据节点 <code>state</code> 的 StoreApi 适配器。它的 <code>setState</code> 内部调用 <code>pool.update</code> 修改所在节点 <code>state</code>，<code>getState</code> 返回节点 state。组件仍使用原来的 <code>usePageRuntime / usePageState / usePageActions</code>，不需要知道数据池的路径细节；外部直接修改节点 state 后，组件订阅立即收到相同变化。</li>
   <li>需要读取其它节点时，使用 <code>useDataPoolState(selector)</code> 读取任意路径的 <code>state / values</code>，<code>usePageDataPool()</code> 获取数据池，<code>usePageNodePath()</code> 获取当前节点路径。自定义 <code>node</code> 组件与业务组件由此接入数据池。</li>
   <li>动作组件的 <code>ActionRequestContext</code> 增加 <code>dataPool</code> 与 <code>path</code>：动作在请求中读取 <code>ctx.dataPool.getState()</code>，成功后用 <code>ctx.dataPool.update</code> 写回；需要触发其它页面的刷新或搜索时调用 <code>ctx.dataPool.getRuntime(targetPath)?.refresh()</code>。动作组件仍只接收动作配置，不需要新增跨层数据属性。</li>
-  <li>嵌套布局组件（<code>GridLayout / NewCollapse / ModalButton / RowComponents / 表格行动作</code>）负责提供 <code>DataPathProvider</code> 的路径上下文；<code>ReportPage</code> 据此在数据树中注册节点。这些是内部协作，不增加页面作者的配置负担。</li>
+  <li>页签、栅格、折叠面板、弹窗与行内动作等嵌套结构负责提供路径上下文；页面实例据此在数据树中注册节点。这些是内部协作，不增加页面作者的配置负担。</li>
 </ul>
 
-<h3>9.2 三种状态各归其位</h3>
+<h3>8.2 三种状态各归其位</h3>
 <p>数据池引入之后，页面中的状态可以清楚地分为三层，各自遵循不同原则：</p>
 <table>
   <thead><tr><th>状态类别</th><th>存放位置</th><th>管理方式</th><th>示例</th></tr></thead>
@@ -471,34 +259,34 @@ pool.update((draft) =&gt; {
 </table>
 <p>这种划分回答了“内部自治”与“统一管理”是否可以同时成立：组件自己最了解的交互过程由组件管理，不污染全局；页面内多个组件共同依赖的标准状态集中到节点 state，有一致语义与统一更新通道；需要跨层级协作的业务数据放入 values，以自由的形状与明确的路径表达。统一并不要求把所有局部细节搬进数据池，封装也不要求把共享数据复制到每个组件。</p>
 
-<h3>9.3 扩展点与组件继续生长</h3>
+<h3>8.3 扩展点与组件继续生长</h3>
 <p>组件封装不是封闭的。PageRuntime 提供多个层次的原生扩展方式：<code>node</code> 内容节点允许直接用自定义 React 组件并接入运行时 hooks；函数式请求、<code>onValuesChange</code>、<code>onSuccess</code>、<code>beforeOpen</code>、单元格 <code>render</code> 都能拿到完整上下文，可组合任意业务逻辑与跨层数据链；<code>setRequestTransport</code> 或页面级 <code>transport</code> 可替换网络实现；增加动作或内容类型时，在判别联合与注册 / 分发处登记新分支，即可复用统一请求层、动作策略、数据池与上下文。可序列化子集承载结构化页面配置，函数与自定义组件承载图灵完备的高级交互，两者分层共存、各司其职。</p>
 <p>从整体看，组件封装保证了能力单元自治，页面协议保证了结构可递归组合，运行时保证了单页流程一致，数据池保证了跨层数据协作。四者分别回答不同问题，缺少任何一层，其他层的价值都会受限：没有良好封装，协议会退化为参数转发；没有递归协议，数据池没有多级层级可管理；没有运行时，每个页面都要重新实现请求与表单生命周期；没有数据池，递归结构只能表达更多层的外壳，无法表达层间的数据关系。</p>
 
-<h2 id="s10">十、从页面数据池到通用数据架构</h2>
+<h2 id="s9">九、从页面数据池到通用数据架构</h2>
 <p>PageDataPool 解决的是 PageRuntime 的跨层联动问题，但它示范的模型不依赖这段具体实现。把具体节点名、框架 API 与组件协议去掉，剩下的是一组可迁移的原则：</p>
 <ol>
   <li><strong>以结构树统一建模。</strong>任何复杂页面、应用或工作台，只要 UI、路由或业务模块具有层级与分区结构，就可以把数据组织成同构的树。每个节点持有完整的自身状态与自由业务数据，路径即地址，父指针与子列表保留关系，结构可遍历。</li>
   <li><strong>单一数据真相与统一修改通道。</strong>所有共享状态最终落在一棵树上，修改统一经过不可变更新或事务入口，未修改部分保持原引用，订阅按节点或字段精确传播。数据如何变化、谁受影响只有一套规则，阅读、调试、测试与回滚都有明确落点。</li>
   <li><strong>不限制层级、方向与数据链长度。</strong>父写子、子写父、兄弟互写、祖父孙、弹窗与跨模块读写都只是路径不同。复杂联动被表达为显式数据链，链的长度由业务决定，中间层不需要为每一段关系提供转发。</li>
 </ol>
-<p>这些原则在不同技术栈上可以有不同的实现：React 项目可以用 Zustand、Redux、Jotai，Vue 可以用 Pinia 或响应式对象，Svelte / Solid 可以用 signals，也可以使用不可变数据结构库或自研 Store；路径可以按组件树、路由树、页面区域或领域模块生成；节点的状态区与业务区可以分开，也可以按项目需要合并。PageRuntime 用 <code>ReportPage</code> 完成 UI 到节点的映射，用 Zustand 5 订阅、Immer 11 更新，是这一模型在 React 中的一个完整实现。</p>
+<p>这些原则在不同技术栈上可以有不同的实现：React 项目可以用 Zustand、Redux、Jotai，Vue 可以用 Pinia 或响应式对象，Svelte / Solid 可以用 signals，也可以使用不可变数据结构库或自研 Store；路径可以按组件树、路由树、页面区域或领域模块生成；节点的状态区与业务区可以分开，也可以按项目需要合并。PageRuntime 用页面容器完成 UI 到节点的映射，用 Zustand 5 订阅、Immer 11 更新，是这一模型在 React 中的一个完整实现。</p>
 <p>更一般地，凡是具有层级结构并存在跨区域数据协作的前端系统，都面临同一种组织问题。中后台的混合页面存在查询、表格、详情、抽屉之间的多向数据流；ERP、金融、供应链工作台需要多个业务模块共享客户、订单、额度、风险等上下文；低代码平台用递归 schema 描述页面，结构与数据树天然对应；多面板编辑器、画布、IDE 的图层、属性、时间线、资源库、预览区围绕同一文档模型协作；工作流与审批流由步骤、分支、表单、结果面板组成；微前端协同中多个子应用需要统一寻址与状态共享；实时看板与协同编辑中数据源、面板节点与编辑操作需要统一传播。把这些系统的数据按同构结构组织，跨页面、跨模块、跨层级的联动都会收敛为路径读写与统一更新。</p>
 <p>这里需要辨析几组容易混淆的概念。<strong>统一数据管理不等于把所有数据塞进扁平全局对象</strong>：同构树保留了结构与边界，每个节点有自己的所有者与生命周期，路径使跨节点访问明确而非任意。<strong>接口极简不等于能力缩减</strong>：四个入口覆盖全部读取、订阅、修改、运行时命令，数据形状的自由与组合表达了完整能力；把二十个字段包装方法收敛为统一更新入口，使模型更开放而非更封闭。<strong>声明式不等于排除代码</strong>：稳定且重复的结构进入配置与协议，复杂交互、校验与长数据链用函数与自定义组件表达，二者共享同一运行时与数据池。相对于逐层 props、扁平全局 store 与事件总线，同构数据池针对的是具有层级归属、又需要任意跨层访问与一致更新的状态；当系统的复杂度主要来自这类层级协作时，它的收益随层级深度、区域数量与联动密度增长。</p>
 
-<h2 id="s11">十一、类型、编辑器与工程体系</h2>
-<h3>11.1 类型与可序列化校验</h3>
+<h2 id="s10">十、类型、编辑器与工程体系</h2>
+<h3>10.1 类型与可序列化校验</h3>
 <p>类型系统是协议的执行约束。<code>ContentConfig</code> 按 <code>type</code> 判别 8 种内容节点，每个分支复用对应组件属性；<code>ActionConfig</code> 判别 7 种动作；<code>ColumnConfig</code> 定义列的全部配置；<code>FormColumnConfig = FormFieldConfig | ProFormColumnsType</code> 同时覆盖可序列化字段与 ProForm 完整列。<code>PageState / PageActions / PageRuntime / PageRuntimeHandles / ActionRequestContext / PageDataPool / PageDataNode</code> 集中在 <code>runtime/types.ts</code>、<code>pageConfig.ts</code>、<code>dataPool.tsx</code>，配置类型同时充当接口文档；<code>defineAction</code> 与 <code>defineRequest</code> 保留强类型上下文推导。</p>
 <p><code>validatePageConfig(config, { serializableOnly })</code> 在运行时校验页面结构与字段，能定位到具体路径并给出错误；可序列化子集另有 Draft 2020-12 JSON Schema。ProForm 列直接复用 ProComponents 类型，不另造表单 DSL；格式化 token 由 AgTable 统一维护。配置、校验、Schema 共用同一套词汇表，避免编辑器、生成器与运行时的理解不一致。</p>
 
-<h3>11.2 配置式编辑器</h3>
-<p>页面由数据描述，使页面配置本身可以被编辑。配置式编辑器使用递归结构树呈现页面节点，用结构化属性表单编辑常见配置，同时提供节点 JSON 与整页 JSON 两种精确编辑方式；预览直接复用真实 <code>ReportPage</code> 与独立的 preview transport，所见即运行时真实渲染；非法输入可序列化校验拦截并保留原配置，编辑器提供撤销 / 重做、添加 / 删除 / 上下移动节点、导入 / 导出 / 重置。常用字段与 JSON 兜底覆盖可序列化配置；函数式请求、<code>node</code> 渲染函数、<code>beforeOpen</code> 等运行时扩展在 TypeScript 配置中编写。两种生产方式共享同一份 <code>PageConfig</code>、<code>ReportPage</code> 与数据池。</p>
+<h3>10.2 配置式编辑器</h3>
+<p>页面由数据描述，使页面配置本身可以被编辑。配置式编辑器使用递归结构树呈现页面节点，用结构化属性表单编辑常见配置，同时提供节点 JSON 与整页 JSON 两种精确编辑方式；预览直接复用真实页面渲染与独立的预览传输层，所见即运行时真实渲染；非法输入可序列化校验拦截并保留原配置，编辑器提供撤销 / 重做、添加 / 删除 / 上下移动节点、导入 / 导出 / 重置。常用字段与 JSON 兜底覆盖可序列化配置；函数式请求、<code>node</code> 渲染函数、<code>beforeOpen</code> 等运行时扩展在 TypeScript 配置中编写。两种生产方式共享同一份 <code>PageConfig</code>、同一套页面渲染与数据池。</p>
 
-<h3>11.3 AI 编程时代的落点</h3>
+<h3>10.3 AI 编程时代的落点</h3>
 <p>AI 编程工具让“生成一个能运行的增删改查页面”变得容易，页面引擎的作用随之转向为生成结果提供受约束、可验证、可复用的落点。若模型直接生成整页 JSX 与事件回调，每次输出的结构、状态管理、错误处理与边界行为都可能不同，评审与回归成本很高。生成目标变为 <code>PageConfig</code> 后，模型主要决定字段、列、操作、请求与布局；查询、分页、加载、弹窗、错误提示由同一套运行时保证；复杂逻辑进入少量函数回调与数据链。生成结果可作用于结构化的 <code>validatePageConfig</code> 与 JSON Schema 校验、字段级 diff、快照与端到端测试。</p>
 <p>人的工作因此更清晰：设计页面协议与组件能力边界、定义数据契约、处理特殊交互与验收标准。数据池把整棵页面树的状态和业务数据变成带类型与路径的可编程模型，AI 处理复杂跨层联动时可以直接写出数据链，无须生成大量胶水回调与中间状态。结构化配置提供确定的形状，函数扩展与数据池保留完整的业务表达力；可视化编辑器与 AI 是同一份协议的两种输入源。</p>
 
-<h3>11.4 工程实现与质量验证</h3>
+<h3>10.4 工程实现与质量验证</h3>
 <p>实现基于 React 19.3、Vite 8.4、TypeScript 7.0、Ant Design 6.7、ProComponents 3.0、ag-grid 37、Zustand 5.1、Immer 11.2、lodash-es。运行时、组件与入口共 29 个 <code>.ts/.tsx</code> 文件，约 5,556 行（含类型和注释）；含 Demo 与编辑器的全 <code>src/</code> 共 51 个文件，约 9,508 行。Demo 主入口 JS 约 2.72 MB（gzip 约 833 KB），CSS 约 5.8 KB（gzip 约 1.9 KB），ProForm 等按需拆分异步 chunk。库构建产出 ESM、CJS、<code>.d.ts</code> 与 <code>style.css</code>，Node 可直接 <code>import</code> / <code>require</code>，实测各 45 个导出。</p>
 <table>
   <thead><tr><th>验证项</th><th>结果与覆盖</th></tr></thead>
@@ -512,7 +300,7 @@ pool.update((draft) =&gt; {
 </table>
 <p>工程中解决的典型问题也构成了设计的可信依据：Tabs 切换时旧页面的延迟清理误清当前 controller，通过按身份释放解决；多个弹窗表单字段 id 冲突，通过 <code>useId</code> 隔离；动态 options 不随已提交查询条件刷新，通过把提交态纳入 effect 依赖解决；数据池节点在 render 阶段注册触发 React 警告，改为 layout effect 注册并在子先于父注册时回挂；selector 每次返回新对象触发快照警告，约定返回稳定引用并配合 Immer 结构共享。每个问题修复后由单测或 e2e 固定行为，形成可持续的防回归基础。</p>
 
-<h3>11.5 与开源低代码方案的定位差异</h3>
+<h3>10.5 与开源低代码方案的定位差异</h3>
 <p>“低代码”覆盖渲染框架、表单引擎、可视化搭建内核与完整应用平台等不同层面。按定位与架构特点比较：</p>
 <table>
   <thead><tr><th>方案</th><th>定位与架构特点</th><th>与 PageRuntime 的关系</th></tr></thead>
@@ -525,7 +313,7 @@ pool.update((draft) =&gt; {
 </table>
 <p>PageRuntime 的定位是嵌入 React 项目的轻量页面运行时与可迁移的数据池架构参考实现，适合重视源码可控、类型安全并希望形成自有页面协议的团队；层级数据池这一产出可以独立于 PageRuntime，推广到更广泛的页面形态与技术栈。</p>
 
-<h2 id="s12">十二、走向更广泛的前端问题</h2>
+<h2 id="s11">十一、走向更广泛的前端问题</h2>
 <p>回看整个演进过程，每一层能力都解决了上一阶段的具体问题，又暴露出下一阶段的矛盾：大量重复的简单页面促成了页面数据化的想法；数据化要求组件能够自主管理状态、只暴露必要接口；自主封装的组件与统一运行时让单页的查询、分页、表格、表单与动作得以标准化；递归的页面协议使任意多级组合成为可能，进而把跨层数据联动推到了核心位置；同构的数据池解决了多级页面的共享与联动；数据池的原则又不限于 PageRuntime，成为面向更一般层级系统的数据架构。</p>
 <p>从这个角度看，前端复杂度可以归入几个相互关联的层次：重复的界面模式与交互流程由组件与协议吸收；组件之间的协作由统一上下文、最小句柄与运行时合同规范；多区域、多层级、跨模块的状态共享由同构数据池管理；生成、校验、演化与协作由可序列化 schema、类型系统、编辑器、AI 与自动化验证支撑。PageRuntime 在所有这些层次上都给出了可运行的实现，而不仅是页面配置或状态管理中的某一个环节。</p>
 <p>更远的扩展方向因此是清晰的：整理与框架无关的数据池协议与适配指南，探索 Vue、Svelte、独立运行时、多面板编辑器、画布、工作流看板、微前端协同等场景的落地；继续丰富表单、表格、动作与编辑器能力，同时保持公共 API 精简，把新能力放进数据模型与组件内部；在可序列化配置、JSON Schema、编辑器与 AI 生成的基础上，逐步完善组件注册与 schema 迁移、后端元数据与权限、画布拖拽与完整动作编排，让生成、可视化编辑与代码扩展共用同一协议与数据树。</p>
