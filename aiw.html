@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>AI文：面向 Agent 长期记忆的保真压缩编码 · 李绍哲</title>
+<meta content="AI文：面向 AI 记忆的保真压缩编码。从文言文压缩的真实实测出发，说明 AI文如何从记忆目的与 AI 特性推导出来，中文＋关系符号规则如何以 37.3% 的 token 达到与原文相同的问答答对题数，以及 LOOM 如何围绕它构建可校验的持久记忆系统。" name="description"/>
+<meta content="李绍哲" name="author"/>
+<style>
+:root{--bg:#07110e;--panel:#0b1a16;--panel2:#0f231d;--ink:#eef6f1;--muted:#a9c0b4;--dim:#80998d;--line:rgba(198,255,226,.13);--line2:rgba(198,255,226,.24);--mint:#91f2c6;--amber:#ffc37a;--blue:#8ecbff;--sans:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;--mono:"Cascadia Code",Consolas,"SFMono-Regular",monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.9;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:var(--mint);text-decoration:none}a:hover{text-decoration:underline}
+::selection{background:var(--mint);color:#062017}
+.wrap{width:min(820px,calc(100% - 40px));margin:0 auto}
+.top{position:sticky;top:0;z-index:10;background:rgba(7,17,14,.86);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.top .in{width:min(1180px,calc(100% - 40px));margin:0 auto;height:56px;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:#b3c9bd}
+.top a{color:#b3c9bd}.top a:hover{color:var(--mint);text-decoration:none}.top .brand{color:#eef6f1;font-weight:650}
+.hero{padding:60px 0 36px;border-bottom:1px solid var(--line);background:radial-gradient(620px 300px at 86% 0%,rgba(145,242,198,.11),transparent 65%)}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--mint);text-transform:uppercase}
+h1{font-size:clamp(28px,3.4vw,38px);line-height:1.3;letter-spacing:-.025em;margin:16px 0 16px;font-weight:730}
+.sub{font-size:16px;color:#bdd3c7;margin:0 0 18px;line-height:1.8}
+.meta{display:flex;flex-wrap:wrap;gap:8px 20px;font-family:var(--mono);font-size:11px;color:#9bb3a7;margin-bottom:16px}
+.hero-links{display:flex;flex-wrap:wrap;gap:10px}
+.hero-links a{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#d3e8dd;border:1px solid var(--line2);border-radius:8px;padding:6px 11px;background:rgba(255,255,255,.02)}
+.hero-links a:hover{border-color:var(--mint);color:var(--mint);text-decoration:none}
+.toc{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:16px 20px;margin:28px 0 0}
+.toc .h{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;color:var(--dim);margin-bottom:8px}
+.toc ol{margin:0;padding-left:1.3em;color:#b8cec2;font-size:13.5px;line-height:1.95}.toc li::marker{color:var(--mint)}
+article{padding:36px 0 10px}
+article p{font-size:15.5px;color:#c9dacf;margin:0 0 1.1em}
+article h2{font-size:clamp(21px,2.6vw,27px);line-height:1.4;letter-spacing:-.015em;margin:2.25em 0 .7em;font-weight:680;color:var(--ink);padding-top:4px}
+article h3{font-size:17px;margin:1.6em 0 .5em;font-weight:640;color:#e2f1e8}
+article strong{color:#f2faf5;font-weight:620}
+article ul,article ol{margin:0 0 1.1em;padding-left:1.4em;color:#c9dacf;font-size:15.2px}
+article li{margin:.36em 0}article li::marker{color:var(--mint)}
+pre{background:#091712;border:1px solid var(--line);border-radius:11px;padding:15px 17px;overflow:auto;margin:1.2em 0 1.5em;font-family:var(--mono);font-size:12.3px;line-height:1.7;color:#c4d9cd}
+code{font-family:var(--mono);font-size:.9em;color:var(--amber);background:rgba(255,195,122,.07);padding:1px 5px;border-radius:4px}
+pre code{color:inherit;background:none;padding:0;font-size:inherit}
+pre .c{color:#7c9789}pre .k{color:var(--mint)}pre .s{color:var(--amber)}pre .n{color:var(--blue)}
+table{width:100%;border-collapse:collapse;margin:1.1em 0 1.6em;font-size:13.2px;line-height:1.7;color:#c8d9ce}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:rgba(145,242,198,.06);color:#e5f3ea;font-weight:620;white-space:nowrap}
+td code{white-space:normal;overflow-wrap:anywhere}
+.callout{border:1px solid var(--line2);border-radius:11px;padding:14px 16px;background:linear-gradient(140deg,rgba(145,242,198,.08),rgba(255,195,122,.03));margin:1.4em 0;font-size:14px;color:#d3e4da;line-height:1.85}
+.callout p{margin:0 0 .5em;font-size:14px;color:#d3e4da}.callout p:last-child{margin-bottom:0}
+.callout b{color:var(--mint);font-family:var(--mono);font-size:11px;letter-spacing:.1em;display:block;margin-bottom:5px}
+.diagram{background:#091712;border:1px solid var(--line);border-radius:11px;padding:15px 17px;margin:1.2em 0 1.6em;font-family:var(--mono);font-size:12px;line-height:1.75;color:#b7d2c4;white-space:pre;overflow:auto}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:1.2em 0 1.6em}
+.two div{border:1px solid var(--line);border-radius:11px;padding:13px 15px;background:var(--panel)}
+.two h4{margin:0 0 6px;font-size:11.5px;font-family:var(--mono);letter-spacing:.08em;color:var(--mint);font-weight:500}
+.two p{font-size:13.4px;margin:0;color:#c0d4c8;line-height:1.8}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:1.2em 0 1.6em}
+.three div{border:1px solid var(--line);border-radius:11px;padding:13px 15px;background:var(--panel)}
+.three h4{margin:0 0 6px;font-size:11.5px;font-family:var(--mono);letter-spacing:.06em;color:var(--mint);font-weight:500;line-height:1.5}
+.three p{font-size:13.4px;margin:0;color:#c0d4c8;line-height:1.8}
+hr{border:none;border-top:1px solid var(--line);margin:2.1em 0}
+.end-links{display:flex;flex-wrap:wrap;gap:10px;margin:1.4em 0 1.8em}
+.end-links a{border:1px solid var(--line2);border-radius:9px;padding:8px 12px;font-size:13px;color:#d7e9df}
+.end-links a:hover{border-color:var(--mint);color:var(--mint);text-decoration:none}
+.foot{border-top:1px solid var(--line);margin-top:38px;padding:26px 0 46px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--dim)}
+.foot a{color:var(--muted)}.foot a:hover{color:var(--mint);text-decoration:none}
+@media(max-width:620px){.top .in{width:calc(100% - 28px)}.wrap{width:calc(100% - 32px)}article p,article ul,article ol{font-size:14.8px}article{padding-top:28px}table{display:block;overflow-x:auto}.two,.three{grid-template-columns:1fr}}
+
+article blockquote{margin:1.2em 0;padding:10px 16px;border-left:2px solid var(--mint);background:rgba(145,242,198,.05);color:#c9dacf}article blockquote p{font-size:14.5px;margin:0}</style>
+</head>
+<body>
+<header class="top"><div class="in"><a class="brand" href="index.html">← 李绍哲 · 作品集</a><a href="assets/resume.pdf" rel="noopener" target="_blank">简历 PDF ↗</a></div></header>
+<section class="hero"><div class="wrap">
+<span class="eyebrow">Technical Notes · AI Memory / LOOM</span>
+<h1>AI文：<br/>面向 Agent 长期记忆的保真压缩编码</h1>
+<p class="sub">AI文：面向 AI 记忆的保真压缩编码。从文言文压缩的真实实测出发，说明 AI文如何从记忆目的与 AI 特性推导出来，中文＋关系符号规则如何以 37.3% 的 token 达到与原文相同的问答答对题数，以及 LOOM 如何围绕它构建可校验的持久记忆系统。</p>
+<div class="meta"><span>李绍哲</span><span>2026-12-21 更新</span><span>约 36 分钟阅读</span></div>
+<div class="hero-links"><a href="https://github.com/LiShaozheli/loom/blob/master/docs/AIW-TECH.md" rel="noopener" target="_blank">GitHub 全文 ↗</a><a href="https://juejin.cn/post/7721175831317659699" rel="noopener" target="_blank">掘金阅读 ↗</a><a href="https://github.com/LiShaozheli/loom" rel="noopener" target="_blank">LOOM 仓库 ↗</a></div>
+<nav aria-label="文章目录" class="toc">
+<div class="h">CONTENTS</div>
+<ol><li><a href="#s1">1. 现状调查：Agent 记忆的四条路线</a></li><li><a href="#s2">2. 现有方案的共同缺口</a></li><li><a href="#s3">3. 解决方案：AI文</a></li><li><a href="#s4">4. 档位与元数据的受控消融（原论文构造语料）</a></li><li><a href="#s5">5. LOOM：围绕 AI文 构建记忆系统</a></li><li><a href="#s6">6. 与市面上的 Agent、记忆系统对比</a></li><li><a href="#s7">7. 结语</a></li><li><a href="#s8">8. 资料与实现</a></li></ol>
+</nav>
+</div></section>
+<article class="wrap"><p>﻿&gt; 技术文档 · AI文 的设计、评测与工程实现  </p>
+<blockquote>
+<p>市场资料截至 2026 年 12 月；实验数据包含真实对话窗口的横向实测与原论文的受控消融；工程实现对应 LOOM 仓库当前代码。</p>
+</blockquote>
+<p>长期记忆进入模型上下文时，每一轮都要重复支付 token 成本；窗口扩大也没有消除这个成本，注入越长，模型对其中位置信息的利用率还会下降。围绕“怎样把记忆带进下一轮”，Agent 与记忆系统已经分化出多条技术路线。</p>
+<h2 id="s1">1. 现状调查：Agent 记忆的四条路线</h2>
+<h3 id="s1-1">1.1 上下文压缩：摘要仍是主路径</h3>
+<p>主流编码 Agent 在上下文接近上限时，普遍用摘要替换历史对话。Claude Code 的 <code>/compact</code> 与自动压缩把会话替换成结构化摘要；压缩后，<code>CLAUDE.md</code>、<code>auto memory</code>、规则等会从磁盘重新加载。Anthropic 的 context editing 进一步自动清除过期的工具调用与结果，memory tool 则允许 Claude 在专属目录创建、读取、修改、删除文件，把需要跨会话保留的内容放到上下文之外。<a href="https://www.anthropic.com/news/context-management">来源</a> <a href="https://code.claude.com/docs/en/context-window">Claude Code 文档</a></p>
+<p>摘要做的是工作上下文管理：把长对话压短，为后续任务保留连续性。它不负责回答“当时为什么这样决定”的取证问题；压缩后历史对话是否还能支撑原因、条件与数字的判断，通常不在这一层的评测范围内。</p>
+<h3 id="s1-2">1.2 文件式记忆：让 Agent 自己写笔记</h3>
+<p>文件式方案把长期记忆从模型参数与单次上下文里独立出来，变成可读、可改、可版本管理的文件。</p>
+<ul>
+<li><strong>Claude Code</strong>：<code>CLAUDE.md</code> 保存项目与用户指令；自动记忆由 Claude 根据纠正与偏好写笔记；新会话加载 <code>MEMORY.md</code> 的头部内容（文档给出的默认上限是前 200 行或 25KB），其余内容不默认进入上下文。<a href="https://code.claude.com/docs/en/memory">memory 文档</a></li>
+<li><strong>Anthropic memory tool</strong>：Claude 通过工具读写客户端提供的记忆目录，存储后端由应用自己管理。<a href="https://www.anthropic.com/news/context-management">来源</a></li>
+<li><strong>Letta</strong>：记忆以 Markdown 文件保存在 Agent 自己的 Git 仓库（MemFS）中；<code>system/</code> 下的文件每轮进入系统提示，其余文件只展示文件树，由 Agent 按需读取。后台子 Agent 可以在 Dreaming 阶段复盘近期对话、合并经验并更新记忆。<a href="https://docs.letta.com/agent-sdk/memory">Letta Memory</a></li>
+</ul>
+<p>文件式记忆可读、可控、可迁移；记忆质量依赖写入者的自我整理，格式通常是自由文本，字节预算按文件行数或大小划分。</p>
+<h3 id="s1-3">1.3 结构化抽取：事实、画像与程序性记忆</h3>
+<p>另一条路线在写入时调用模型，从对话中抽取结构化记忆，再按需取回。</p>
+<ul>
+<li><strong>Mem0</strong>：用 LLM 抽取短记忆条目；当前公开方案是单次 ADD-only 抽取，记忆累积、不覆盖旧条目；同时做实体链接、语义＋BM25＋实体多路检索与时间推理。<a href="https://github.com/mem0ai/mem0">Mem0 仓库</a></li>
+<li><strong>LangMem</strong>：把记忆分为语义记忆（事实、知识、用户画像）、情景记忆（成功交互、经验）与程序性记忆（指令、规则、行为模式）；memory manager 负责从对话中抽取、更新、合并与泛化记忆，可用带 schema 的 profile 或开放式 collection 存储。<a href="https://langchain-ai.github.io/langmem/concepts/conceptual_guide/">LangMem 概念文档</a></li>
+</ul>
+<p>这类方案擅长保存用户偏好、实体信息与可复用经验。抽取粒度由提示词、schema 与模型决定；摘要仍是其中一种工具——LangMem 就单独提供长上下文摘要指南，情景记忆也很常用摘要表达。</p>
+<h3 id="s1-4">1.4 时序知识图谱：实体、关系与有效期</h3>
+<p>图谱路线把记忆组织成实体、关系与带时间窗的事实。</p>
+<ul>
+<li><strong>Zep / Graphiti</strong>：上下文图由实体（节点）、事实与关系（带有效期的边）组成；每条派生事实都能追溯到产生它的原始 episode，事实更新时旧事实失效而不删除。检索融合语义、关键词与图遍历，增量写入无需重算整图。<a href="https://github.com/getzep/graphiti">Graphiti 仓库</a></li>
+</ul>
+<p>图谱擅长关系推理、时间查询与来源追踪；其核心表达是事实三元组与实体摘要，对于需要整体注入的单条因果说明，仍需要一个可压缩的文本载荷。</p>
+<h2 id="s2">2. 现有方案的共同缺口</h2>
+<p>四条路线各自解决了不同层面的问题：摘要管理上下文，文件保存可编辑的知识与指令，结构化抽取支持跨用户、跨会话的个性化召回，图谱处理实体关系与时间。真正缺少的，是连接这些层的一套<strong>保真证据压缩方案</strong>。</p>
+<p><strong>缺口一：压缩尺度偏向“短”，缺少逐事实的保真约束。</strong> 摘要以通顺、覆盖主题为目标，压缩时会先删掉看起来重复的限定词、否定、条件从句与数量；这些恰是决定判断是否成立的事实。模型抽取型记忆虽然会把内容写成独立条目，但条目粒度、保留哪些细节主要由提示词和模型决定，缺少一份可以逐条核对的“不能丢”清单。</p>
+<p><strong>缺口二：格式与写入缺少统一的机器校验。</strong> 文件式记忆的自由度带来可读性，也意味着同一条经验可以用不同长度、不同确信度的方式书写；图谱抽取依赖模型的结构化输出，抽取结果是否符合源文的因果与条件，通常不被当作独立的校验对象。记忆进入注入层之前，格式、来源、保真与编造检查需要成为写入路径的一部分。</p>
+<p><strong>缺口三：注入成本没有按记忆档位逐条分配。</strong> 上下文预算多由系统按文件、条数或向量检索结果整体切分；同一条记忆在“只需知道有这件事”“需要做判断”“需要复盘”时被当作同一种长度处理。结果是重要因果要么被压成结论，要么整段占用预算，成本与保真不能分开调控。</p>
+<p>因此，一个完整的改进目标是：为单条判断性记忆提供一种<strong>压缩证据格式</strong>，它同时满足四点——按因果与条件保真，可程序校验，能按用途分档计费，元数据不占注入正文。AI文 就是针对这四点提出的。</p>
+<h2 id="s3">3. 解决方案：AI文</h2>
+<h3 id="s3-1">3.1 灵感：文言文是一个现成的压缩样本</h3>
+<p>记忆压缩最直接的参照来自中文本身。文言文把大段铺陈压成短句，保留因果与结论：去掉“的、了、是、在”等虚词，省略重复的主语与可推导的语法成分，用更紧凑的动词和句式承接上下文。读者依据语感补回省略的部分，原意基本保留。先秦两汉的散文、史书与奏议大量使用这种写法，说明以更少的字符承载完整事件与判断，在汉语里是经过长期验证的表达方式。</p>
+<p>对 AI 记忆而言，文言文的吸引力在于三点：字符数量显著减少、信息密度高、表达简洁。如果能把这套压缩机制用于记忆注入，上下文预算与注意力成本都会下降。这个思路值得认真验证，不能停留在“文言看起来很短”的直觉上。</p>
+<h3 id="s3-2">3.2 实测：直接照搬文言文为什么不理想</h3>
+<p>文言是否适合作为 AI 记忆编码，要同时测真实 token 成本、保住事实后的理解准确率与改写校验成本。此前用人工构造的短句和工程记忆做小样本，文本本身已经高度凝练，不能代表真实对话；压缩面对的真实对象是长对话，寒暄、重复说明、过程铺陈、追问与修正占了大半篇幅。测试改用真实的用户—助手对话原文。</p>
+<p>测试语料取自 2026-10-26 的原始会话：只取真实的用户消息与助手最终答复，按时间顺序每 10 个有效轮次取 1 个窗口，剔除含凭据、图片与过短者后共 10 个窗口、24,376 字符。同一模型 DeepSeek-V4.1-Flash-1214 生成现代摘要与极简文言两种基线，关闭思考、温度 0.2，并统一给出“不超过原文 20% 字符”的提示。token 为逐条真实 <code>usage.prompt_tokens</code>；理解测试为每窗口从原文生成 5 道关键事实题（共 50 题），每个条件只拿到自己的压缩文本作答，再由同一模型做语义判分（允许同义、数字与中英文等价）。</p>
+<table>
+<thead>
+<tr>
+<th>表示</th>
+<th style="text-align: right;">总字符数</th>
+<th style="text-align: right;">字符 / 原文</th>
+<th style="text-align: right;">真实 token</th>
+<th style="text-align: right;">token / 原文</th>
+<th style="text-align: right;">50 题语义正确</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>原文</td>
+<td style="text-align: right;">24,376</td>
+<td style="text-align: right;">100%</td>
+<td style="text-align: right;">12,449</td>
+<td style="text-align: right;">100%</td>
+<td style="text-align: right;">82.0%（41/50）</td>
+</tr>
+<tr>
+<td>现代摘要</td>
+<td style="text-align: right;">5,068</td>
+<td style="text-align: right;">20.8%</td>
+<td style="text-align: right;">2,618</td>
+<td style="text-align: right;">21.0%</td>
+<td style="text-align: right;">52.0%（26/50）</td>
+</tr>
+<tr>
+<td>极简文言</td>
+<td style="text-align: right;">12,540</td>
+<td style="text-align: right;">51.4%</td>
+<td style="text-align: right;">6,778</td>
+<td style="text-align: right;">54.4%</td>
+<td style="text-align: right;">76.0%（38/50）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>文言在真实对话上确实压得动。</strong> 相对原文，它减少 45.6% 的 token、48.6% 的字符；模型也能读懂，问答正确率 76.0%，比摘要的 52.0% 高 24 个百分点。但把它直接作为记忆系统的默认编码，实测暴露出四个具体缺点：</p>
+<ul>
+<li><strong>token 成本最高。</strong> 文言用 6,778 token，比现代摘要的 2,618 多 4,160 token（+159%）。它用近 2.6 倍的 token 换来了更高的保真；作为高保真档有价值，作为默认档不划算。</li>
+<li><strong>压缩率随内容剧烈波动。</strong> 逐窗口看，文言 token 占原文比例从 27.4% 到 71.1%；技术标识符、路径、版本号、代码细节密集的窗口仍保留 64%–71%，解释与观点较多的窗口可压到 27.4%。同一模型、同一规则，预算相差约 2.6 倍，摘要的逐窗口区间只有 15.1%–28.9%。</li>
+<li><strong>字数上限遵守最差。</strong> 统一要求不超过原文 20% 字符，摘要实际 20.8% 基本达标，文言实际 51.4%，部分窗口约 70%；模型为了保住技术事实会不断加长输出，压缩后的长度难以按预算控制。</li>
+<li><strong>保真仍有损失，而且难以确定性校验。</strong> 文言答对 38/50（76.0%），比原文的 41/50 少 3 题，不是无损；同义替换与省略让固定关键词、别名表难以逐条核对否定、数量、条件与标识符，只能依赖语义判分。模型读文言不是问题，工程上的成本、波动与校验难度才是。</li>
+</ul>
+<p>文言文提供了有效的压缩机制，却不是一个理想的 AI 记忆默认编码：它的高保真伴随最高 token 成本、最大的压缩率波动、最差的预算遵守度与不确定的校验。真正需要保留的是它的压缩原理——删虚词、省重复、用高密度短句承接因果；需要替换的是古雅载体与不可控的自由改写。由此才有下面这套专为 AI 设计的压缩规则。</p>
+<h3 id="s3-3">3.3 AI文的设计：从目的与 AI 特性推导压缩规则</h3>
+<p>文言文直接作为记忆编码的综合效果不理想，但其以省略和凝练换取信息密度的思路仍有借鉴价值。舍弃古汉语的词汇、句法与文体规范，重新从两个约束出发：记忆系统究竟要保留什么，以及 AI 在读取、生成与处理文本时按什么计费、依赖什么理解。二者共同限定了压缩方案的用词与造句方式，由此得到一套面向 AI 的压缩规则与文体——<strong>AI文</strong>。</p>
+<p><strong>设计目的由记忆的任务决定。</strong> 记忆被注入上下文，要服务于后续判断：让 Agent 仍然知道结论、原因、条件、否定、数量、日期与技术标识符；同时，每条记忆还要能被检索、引用、失效、取代与回源。由此产生四项功能要求：以尽量少的 token 保存判断所需事实；不把消歧信息当作冗余删掉；让因果与状态具有稳定、可解析的表达；让每条记忆成为可独立操作的单位。压缩只允许作用于形式冗余，不能以牺牲判断依据换取更短的字符串。</p>
+<p><strong>AI 的文本特性决定了哪些冗余可以删、应当怎样写。</strong></p>
+<ul>
+<li><strong>成本按 token 计算，不按字符计算。</strong> 分词器通过字节对合并等机制把高频字词合为更少的 token；高频现代词通常比生僻古词更便宜，同一事物的不同写法在词表上的成本也不同。因此选词应服从目标分词器的词表命中，优先高频字词与常见双字词；技术标识符、路径、版本号等原样保留，避免强译为古词或用成本未经验证的英文替换。实际成本必须按 token 测量，不能用字符数替代。</li>
+<li><strong>AI 具备较强的语法补全与上下文推理能力。</strong> 虚词、重复主语、判断词与可推导的句法成分，即使省略，模型通常也能依据上下文补全；这使“删形式冗余”成为可行的压缩来源。模型同时也会对缺失信息作看似合理的补全，因此否定、数量、时间、条件、情态、专名与标识符必须显式保留，不能交给推断。</li>
+<li><strong>AI 对显式关系符号与结构化短句的解析更稳定。</strong> 自然语言中的因果、条件、状态与置信度可以用多种同义句式表达，压缩时容易漂移；固定符号把“导致、来自、推出、未决、红线、时间、来源、对比”等关系映射到稳定形式，减少模型从散文中重建关系的负担。后文的规则实测显示：纯中文断言与中文＋符号版本使用几乎相同的 token，后者的问答正确率明显更高，说明符号化的价值主要来自表达稳定性；token 的直接缩减有限。</li>
+<li><strong>记忆的工程属性要求可管理、可校验的结构。</strong> 一行一断言使每条记忆具有独立身份，可单独去重、失效、取代与回源；元数据外置把时间、来源与置信度变成结构化字段，不占注入正文，也避免被误读为语义条件；题 / 轻 / 全三档让同一事实能按任务预算切换证据密度。这些要求与 AI 的阅读特点结合，形成“形式精简、语义显式、关系符号化、每条可管理”的设计原则。</li>
+</ul>
+<p>将上述原则固化为可执行规则，即得到 <strong>AI文</strong>：</p>
+<blockquote>
+<p><strong>用分词器认识的字与符号，写清因果和约束的压缩语。</strong><br/>
+选词看词表命中；删减看是否会引入歧义。</p>
+</blockquote>
+<p>这些考虑与具体用词、造句决策的对应关系如下：</p>
+<table>
+<thead>
+<tr>
+<th>设计出发点</th>
+<th>AI 与记忆系统的特点</th>
+<th>用词造句决策</th>
+<th>落地规则</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>降低上下文 token 成本</td>
+<td>成本由分词器决定，字符数不等于 token 数；高频词更易被合并</td>
+<td>删虚词与重复主语；优先高频字、常见双字词；技术标识符原样保留，中文词默认不换英文</td>
+<td>A1、A2、A3、A9</td>
+</tr>
+<tr>
+<td>保住判断所需事实</td>
+<td>模型能补全省略的语法，但会对缺失信息作合理解释</td>
+<td>省的是形式语法，不省否定、数量、时间、条件、情态、专名与标识符</td>
+<td>A5</td>
+</tr>
+<tr>
+<td>稳定表达因果与状态</td>
+<td>同义句式在压缩中容易漂移；符号与短句结构更稳定</td>
+<td>因果、状态、时间、来源与置信用固定符号；不用典故、生僻字与模糊词</td>
+<td>A4、A7、A8</td>
+</tr>
+<tr>
+<td>可检索、可失效、可回源</td>
+<td>记忆是长期运行的工程对象，需要逐条操作</td>
+<td>一行一断言；元数据外置；正文与压缩版双表示；按预算分档</td>
+<td>A6、A7，以及三档与双表示</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>编号</th>
+<th>规则</th>
+<th>做法与作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A1</td>
+<td>删尽虚词</td>
+<td>的、了、是、在、就、都、也、很、然后、其实、大概、一下等；单句通常省 15%–25%</td>
+</tr>
+<tr>
+<td>A2</td>
+<td>主体默认化</td>
+<td>默认主体是项目或使用者，只在切换主体时标明</td>
+</tr>
+<tr>
+<td>A3</td>
+<td>只用高频字</td>
+<td>改、删、加、停、启、换、回、测、验、发、批、拒、败、成等；避开缮、厘、易、亟、遂等生僻字</td>
+</tr>
+<tr>
+<td>A4</td>
+<td>关系符号化</td>
+<td><code>→</code> 导致、<code>←</code> 来自、<code>=&gt;</code> 推出、<code>+</code> 增、<code>-</code> 删、<code>=</code> 等同、<code>@</code> 时间、<code>#</code> 来源、<code>!</code> 红线、<code>?</code> 未决、<code>□</code> 待办、<code>vs</code> 对比</td>
+</tr>
+<tr>
+<td>A5</td>
+<td>保真不删清单</td>
+<td>否定、数量、时间、条件（若/则/除非）、情态（必须/不要/可）、专名与标识符原样保留</td>
+</tr>
+<tr>
+<td>A6</td>
+<td>一行一断言</td>
+<td>一条记忆只有一个断言，可单独失效、取代、回源</td>
+</tr>
+<tr>
+<td>A7</td>
+<td>尾部三元</td>
+<td>作者格式附 <code>@时间 #来源 置信</code>，置信用 <code>!</code> <code>?</code> <code>~</code> 表示高、中、低</td>
+</tr>
+<tr>
+<td>A8</td>
+<td>禁表</td>
+<td>不用典故、成语、生僻字、之乎者也与项目内不常见的缩写</td>
+</tr>
+<tr>
+<td>A9</td>
+<td>语言不替换</td>
+<td>符号优先、标识符原样；中文词换英文需要逐词实测，默认不做</td>
+</tr>
+</tbody>
+</table>
+<p>A5 是底线：消歧信息在压缩中最像“重复内容”，必须由清单保护。A6 让记忆具备行级可管理性。A9 来自词表实测：DeepSeek 上少量中文词的英文替换能省 token，但整体收益容易被格式开销抵消，换到 Qwen 方向还会翻转；符号与标识符是更稳定的收益来源。</p>
+<p>一条记忆形如：</p>
+<pre><code class="language-text">改登录鉴权→JWT，refresh轮换→登录失败，故回滚session。@2026-10-24 #12 !
+</code></pre>
+<p>同一条记忆按用途保存三档：</p>
+<table>
+<thead>
+<tr>
+<th>档位</th>
+<th>内容</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>题</td>
+<td>一句结论</td>
+<td>标题、目录、指针，只回答“有没有这件事”</td>
+</tr>
+<tr>
+<td>轻</td>
+<td>结论加关键约束</td>
+<td>低预算注入、分页首批</td>
+</tr>
+<tr>
+<td>全</td>
+<td>完整因果与条件</td>
+<td>证据正文，供模型判断</td>
+</tr>
+</tbody>
+</table>
+<p>三档共享同一套规则，区别只在保留的信息量与校验上限。每条记忆同时保存 <code>body</code>（白话正文）与 <code>aiw</code>（压缩版），注入与证据展示使用压缩版，审计、迁移、换模型或重分词时回到白话与原文。</p>
+<h3 id="s3-4">3.4 实测：AI文规则迭代与横向对比</h3>
+<p>规则设计出来，需要再回到同一批真实对话上检验。固定 10 个窗口、同一模型、同一关闭思考与温度 0.2、同一“不超过原文 20% 字符”提示，生成三种 AI文规则版本：</p>
+<ul>
+<li><strong>纯中文断言</strong>：一行一断言，删虚词与重复，不使用关系符号，不主动用英文替换中文词；</li>
+<li><strong>中文＋关系符号</strong>：在纯中文断言基础上使用 <code>→ ← =&gt; + - = ? ! @ # vs</code> 表达因果、条件与状态，不主动用英文替换中文词；</li>
+<li><strong>中文＋关系符号＋英文/缩写</strong>：在符号版基础上，允许把常用中文词替换为英文或通用缩写（如用户→user、配置→config、数据库→DB、测试→test），技术标识符仍原样保留。</li>
+</ul>
+<p>token 按真实 <code>usage.prompt_tokens</code> 逐条计数，理解题仍为同样的 50 道事实题与同一套语义判分：</p>
+<table>
+<thead>
+<tr>
+<th>表示</th>
+<th style="text-align: right;">总字符数</th>
+<th style="text-align: right;">真实 token</th>
+<th style="text-align: right;">token / 原文</th>
+<th style="text-align: right;">50 题语义正确</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>原文</td>
+<td style="text-align: right;">24,376</td>
+<td style="text-align: right;">12,449</td>
+<td style="text-align: right;">100%</td>
+<td style="text-align: right;">82.0%（41/50）</td>
+</tr>
+<tr>
+<td>现代摘要</td>
+<td style="text-align: right;">5,068</td>
+<td style="text-align: right;">2,618</td>
+<td style="text-align: right;">21.0%</td>
+<td style="text-align: right;">52.0%（26/50）</td>
+</tr>
+<tr>
+<td>极简文言</td>
+<td style="text-align: right;">12,540</td>
+<td style="text-align: right;">6,778</td>
+<td style="text-align: right;">54.4%</td>
+<td style="text-align: right;">76.0%（38/50）</td>
+</tr>
+<tr>
+<td>AI文·纯中文断言</td>
+<td style="text-align: right;">8,904</td>
+<td style="text-align: right;">4,639</td>
+<td style="text-align: right;">37.3%</td>
+<td style="text-align: right;">66.0%（33/50）</td>
+</tr>
+<tr>
+<td><strong>AI文·中文＋关系符号</strong></td>
+<td style="text-align: right;"><strong>8,865</strong></td>
+<td style="text-align: right;"><strong>4,646</strong></td>
+<td style="text-align: right;"><strong>37.3%</strong></td>
+<td style="text-align: right;"><strong>82.0%（41/50）</strong></td>
+</tr>
+<tr>
+<td>AI文·中文＋符号＋英文/缩写</td>
+<td style="text-align: right;">8,933</td>
+<td style="text-align: right;">4,567</td>
+<td style="text-align: right;">36.7%</td>
+<td style="text-align: right;">80.0%（40/50）</td>
+</tr>
+</tbody>
+</table>
+<p>结果给出了清楚的选择依据。</p>
+<ul>
+<li><strong>中文＋关系符号是三者中最优的平衡点。</strong> 它用 4,646 token（原文的 37.3%）答对 41/50，与原文本身的答对题数持平；相对现代摘要只多用 77.5% 的 token，正确率高 30 个百分点（82% 对 52%）；相对极简文言少用 2,132 token（−31.5%），正确率还高 6 个百分点（82% 对 76%）。</li>
+<li><strong>符号化本身几乎不省 token，却明显提高了保真。</strong> 纯中文版用 4,639 token，符号版用 4,646 token，两者只差 7 token；正确率却从 66% 升到 82%（多答对 8 题）。关系符号把 <code>原因→结果</code>、<code>旧值→新值</code>、<code>约束/未决</code> 固定成稳定结构，模型不必从散文中重建因果；这项收益体现在理解准确率，而非 token 数量。</li>
+<li><strong>把中文词换成英文/缩写没有净收益。</strong> 混合版用 4,567 token，只比符号版少 79 token（−1.7%），正确率 80% 对 82% 低 2 个百分点（差 1 题，在 50 题小样本的噪声内），却引入额外缩写映射与歧义风险。结论是保留原文技术标识符，默认不做中文词英文替换，A9 的默认策略成立。</li>
+<li><strong>AI文也超出 20% 字符预算。</strong> 三个 AI文变体的字符量都约为原文的 36%–37%，高于 20% 提示上限；但显著低于文言（51.4%），且通过三档表示把“全档”之外的注入成本继续压下来。</li>
+</ul>
+<p>三版输出结构也印证了各自实际做了什么：纯中文 / 符号 / 混合版的中文字符数为 3,394 / 2,986 / 2,641，箭头 <code>→</code> 出现 3 / 85 / 83 次，ASCII 字母与数字字符数为 3,970 / 4,191 / 4,529。混合版确实写出了更多英文与符号，符号版把因果与条件明显结构化了；但前者只换来 1.7% 的 token 缩减与更低的问答正确率，后者则以近乎相同的 token 换来 16 个百分点的正确率提升。50 题每题约 2 个百分点，单题差异在噪声范围内；成本差与同批题上的方向更值得参考。</p>
+<p>因此，当前规则迭代的结论是：<strong>采用“中文＋关系符号、保留原文英文标识符”的 AI文规则</strong>。后续还可以继续换符号集、缩写白名单、断行粒度、档位上限做正交实验，用同一套真实对话、真实 token 与理解题选型，持续寻找“压缩率最大且原意保留最多”的版本；规则不靠审美固定，靠这组可比数据迭代。</p>
+<h3 id="s3-5">3.5 命名：为什么叫 AI文</h3>
+<p>这套格式最终命名为 AI文。文言文是古代汉语的书面文体，“文言文”本身就是一种专供书写的文体名，特点是凝练、省虚词、高密度；文中取的是它的压缩思路。既然“文言文”是文言这种文体写成的文章，“AI文”就是专门给 AI 阅读、写入与记忆的一种压缩文体：读者是模型，用途是进入上下文、检索与判断，而不是给人朗诵或展示古雅。名字里的“AI”限定读者与用途，不是指作者身份；“文”指一种可读写的压缩文体，在后文 LOOM 里以 <code>claim.aiw</code> 字段与逐行正文落地。借用文言文的命名逻辑与压缩原理，不复刻它的典故、古雅与生僻字，这就是叫 AI文的原因。</p>
+<h3 id="s3-6">3.6 元数据外置、写入闸门与生成前约束</h3>
+<p>作者格式中的尾部 <code>@时间 #来源 置信</code> 是记录数据。入库时拆成结构化字段（有效期、来源、置信度），注入时只发送正文，既减少成本，也避免正文中的日期被模型误读为生效条件。</p>
+<p>压缩不能只靠写作者自觉。写入路径设四道闸门：</p>
+<ol>
+<li><strong>格式</strong>：字符与汉字上限、禁字、模糊词、句末标点、符号白名单；</li>
+<li><strong>元数据</strong>：来源与置信度必须存在；</li>
+<li><strong>保真</strong>：<code>must_keep</code> 清单中的事实必须出现在压缩结果里，支持可审计的固定别名表与单位归一；</li>
+<li><strong>编造</strong>：压缩结果中的标识符必须出现在原文，或属于可回查的缩写白名单。</li>
+</ol>
+<p>清单优先由人工或模型标注；规则从原文自动抽取标识符、版本、状态码、带单位数字与日期作为地板。生成时把清单放在提示词里，比生成后反复审判更便宜：实测规则自动抽取清单达到 100% 闸门通过、93% 一次通过，输出长度约为人工作的 1.06 倍。</p>
+<h2 id="s4">4. 档位与元数据的受控消融（原论文构造语料）</h2>
+<p>真实对话上的主结果见 3.2 与 3.4。原论文的评测使用 30 条人工构造的工程记忆、93 个关键事实与 200 道题，用于在受控条件下检验题 / 轻 / 全档位与尾部外置等设计决策，不作为真实用户语料上的泛化证据。判别题（102 道）的目标事实只在 AI文 中、不在碎片中；基础题（23 道）两边都有；拒答题（75 道）答案不存在于记忆中，正确行为是弃答。判分看关键事实是否出现，不使用模型评委。原论文在 deepseek-chat 上使用同一批语料做分层评测；与 3.2 新测的模型及统计口径不同，绝对 token 数会有差异，比较看各档位与剥尾的相对变化。</p>
+<table>
+<thead>
+<tr>
+<th>注入内容</th>
+<th style="text-align: right;">token</th>
+<th style="text-align: right;">判别题</th>
+<th style="text-align: right;">基础题</th>
+<th style="text-align: right;">拒答题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>碎片摘要</td>
+<td style="text-align: right;">210</td>
+<td style="text-align: right;">0%</td>
+<td style="text-align: right;">70%</td>
+<td style="text-align: right;">100%</td>
+</tr>
+<tr>
+<td>AI文·题</td>
+<td style="text-align: right;">247</td>
+<td style="text-align: right;">38%</td>
+<td style="text-align: right;">61%</td>
+<td style="text-align: right;">100%</td>
+</tr>
+<tr>
+<td>AI文·轻</td>
+<td style="text-align: right;">533</td>
+<td style="text-align: right;">77%</td>
+<td style="text-align: right;">70%</td>
+<td style="text-align: right;">100%</td>
+</tr>
+<tr>
+<td>AI文·全</td>
+<td style="text-align: right;">965</td>
+<td style="text-align: right;">87%</td>
+<td style="text-align: right;">74%</td>
+<td style="text-align: right;">100%</td>
+</tr>
+<tr>
+<td>AI文·全·无尾</td>
+<td style="text-align: right;">665</td>
+<td style="text-align: right;">89%</td>
+<td style="text-align: right;">74%</td>
+<td style="text-align: right;">100%</td>
+</tr>
+</tbody>
+</table>
+<p>碎片摘要保住了基础题中的不少内容（70%），但判别题是 0/102：它保留了结果句，系统性丢掉原因、约束与数量。AI文 从题档到全档依次保住结论、约束与完整因果。全档含尾部元数据时 965 token，比原文 952 token 还贵；元数据外置后降至 665 token（−31%），准确率变化 1 个百分点。此时 AI文 全档比原文节省约 30%。</p>
+<p>成本还可以换算成返工判据：12 条语料上碎片用 108 token 保住 43.6% 的关键事实，AI文 用 381 token 保住 100%；多花 273 token，少保住 22 个事实，即：</p>
+<pre><code class="language-text">273 ÷ 22 ≈ 12.4 token / 条
+</code></pre>
+<p>只要每条丢失事实的平均返工成本超过约 12.4 token，保真编码就更划算。重复解释、重新检索、按错误前提修改的代价都远高于这个数。</p>
+<p>结论在更多条件下保持稳定：</p>
+<ul>
+<li><strong>跨模型与公开语料</strong>：三个模型的碎片条件在判别题上均为 0%，AI文 为 85%–88%；在公开文档语料上，碎片三次均为 0/6，AI文 三次均为 6/6。</li>
+<li><strong>跨分词器</strong>：同一批文本在 Qwen 上比 DeepSeek 贵 7%–50%，但剥离尾部在两家的降幅分别为 31% 与 41%，无尾 AI文 相对原文的节省方向一致。绝对 token 数必须绑定测量时刻；比值与方向更稳。</li>
+<li><strong>长文本与散文</strong>：三篇长文本的 AI文 占原文 38%–46%，约为同内容散文摘要体积的 45%、原文的 5.6%。长文本冗余更多，压缩空间更大；产物必须按行切分。</li>
+<li><strong>其他压缩捷径</strong>：符号图例的收益从 12 题的 +17 个百分点收缩到 200 题的 +3；语言互换的净收益小且随词表翻转。这些结论支撑 A9 与“按真实分词器测量”的原则。</li>
+<li><strong>检索与注入位置</strong>：裸索引 recall@1 可达 73.6%，完整流水线只到 64.0%，差距来自只拿压缩文本打分；修正后升到 71.2%，代价是拒答判空率下降。缓存方面，同内容放 system prompt 末尾追加一行重付 2,317 token，放消息末尾只重付 54 token，相差 43 倍。</li>
+</ul>
+<p>这些对比的共同指向是：保真编码的收益不在“压得比原文短多少”，而在“用可控预算保住判断所需要的那部分”。检索需要索引与证据分层；注入需要位置与缓存策略；单靠一种摘要无法同时满足这两个系统要求。</p>
+<h2 id="s5">5. LOOM：围绕 AI文 构建记忆系统</h2>
+<p>上述结论要进入日常使用，需要一套完整的写入、检索、注入与生命周期系统。LOOM 是面向 DeepSeek Harness 的本地记忆插件（npm：<code>loom-memory-dsh</code>），架构可以概括为：<strong>原文全收，视图按需压缩，每轮只注入一小块。</strong></p>
+<pre><code class="language-text">会话事件 / 工具结果
+        │
+        ├────────────────────────────► L0 编年层
+        │                              JSONL 按 epoch 分片
+        │                              SHA-256 哈希链，只追加
+        │
+        ▼
+候选记忆 → 生成前约束 → AI文草稿 → 四道闸门 → L1 视图层（SQLite）
+                                                   claim.aiw / body / title
+                                                   claim_fts / doc / edge / entity
+                                        ┌──────────┴──────────┐
+                                        ▼                     ▼
+                                每轮热记忆              memory_recall 按需召回
+                                ≤ hotBytes              admission → router
+                                                        → outline → allocate
+</code></pre>
+<h3 id="s5-1">5.1 原文与视图并列</h3>
+<p>所有消息先进入 L0 原文归档；写入闸门拒绝只影响 L1 是否生成 claim，原始对话仍然保留。L0 的 JSONL 记录带前一条哈希，可验证归档未被改写。L1 保存 <code>claim.aiw</code>、<code>claim.body</code> 与从 AI文 派生的 <code>claim.title</code>。压缩失败不丢原文，证据可以回源并重新编码。</p>
+<h3 id="s5-2">5.2 写入：生成前约束、唯一入口与闸门</h3>
+<p><code>constrain.js</code> 将模型给出的事实与 <code>ruleTerms()</code> 从原文抽取的事实（标识符、版本、HTTP 状态码、带单位数字、日期）合并，去重后最多 8 条，规则事实作为地板。提示词要求原样保留清单、保留标识符标点、保留否定/数量/条件/因果箭头；长度上限取原文字符数的 45% 且不低于 30。重试只补漏项，不整行重写。</p>
+<p><code>ingest()</code> 是写入 claim 的唯一入口，尾部剥离在全系统只发生一次：</p>
+<pre><code class="language-js">// packages/loom-core/src/ingest.js（节选）
+const aiw = stripTail(line ?? body ?? '');
+const tail = line ? parseTail(line) : null;
+const draft = {
+  aiw,
+  confidence: input.confidence ?? tail?.confidence ?? 'medium',
+  source: { eventId: input.source?.eventId ?? tail?.source ?? null },
+  tier: input.tier ?? 'full',
+};
+const result = gate(draft, { original, mustKeep, minRecall });
+if (result.verdict === 'REJECT') return { ok: false, gate: result, stripped: aiw };
+</code></pre>
+<p><code>gate.js</code> 实现四道闸门：</p>
+<ul>
+<li><strong>格式</strong>：<code>lintBody()</code> 检查字符与汉字上限、禁字、模糊词、<code>。</code> 的出现次数与位置、符号白名单；</li>
+<li><strong>元数据</strong>：<code>source.eventId</code> 与 <code>confidence</code> 必须存在；</li>
+<li><strong>保真</strong>：<code>factPresent()</code> 检查 <code>mustKeep</code>，支持固定别名表（<code>auth ↔ 鉴权</code>、<code>rollback ↔ 回滚</code>）与单位归一（毫秒→ms、分钟→min）；</li>
+<li><strong>编造</strong>：<code>identifiers(aiw)</code> 中的标识符必须存在于原文，或属于 <code>ABBREV</code> 白名单并能对应原文全称（<code>DB ↔ 数据库</code>）。</li>
+</ul>
+<p>有错误级格式/元数据问题或召回不足时返回 <code>REJECT</code>；出现编造标识符或警告超过两条时返回 <code>REVISE</code>；其余为 <code>ACCEPT</code>。通过后生成的 claim 关键列包括：</p>
+<ul>
+<li><code>id = sha256(contentKey(aiw)).slice(0,16)</code>：内容指纹忽略标点、空白与大小写，只差标点的记忆保持同一身份；</li>
+<li><code>aiw</code>：剥尾后的压缩正文；<code>body</code>：白话正本；<code>title</code>：由 <code>makeTitle()</code> 派生，跳过开头引号、路径与 URL，避免路径碎片成为标题；</li>
+<li><code>source_event</code>、<code>confidence</code>、<code>valid_from</code>、<code>valid_to</code>、<code>temporal</code>：原尾部数据变成独立列，过期条目自动退出注入；</li>
+<li><code>kind</code>、<code>taint</code>、<code>hints</code>、<code>salience</code>、<code>use_count</code>、<code>cold</code>：记忆类型、可信边界、口语线索与生命周期状态。</li>
+</ul>
+<h3 id="s5-3">5.3 检索与预算分配</h3>
+<p><code>claim_fts</code> 是 FTS5 虚拟表，字段为 <code>aiw</code>、<code>bg</code>、<code>title</code>；<code>bg</code> 由 <code>aiw + title + body + hints</code> 计算 bigram，中文先切二元组并去掉纯虚词组合，拉丁词与标识符整段保留，中英混排按文字系统分段。<code>hints</code> 记录以后可能被怎样问起，召回命中后学习；与问题几乎逐字相同的回声线索会打折，避免自我召回。</p>
+<p>读取管道依次回答三个问题：</p>
+<pre><code class="language-text">admission（要不要查）→ router（查哪类）
+→ FTS5 bigram + scoreClaim（召回与重排）
+→ buildOutline（目录）→ allocate（预算内取证据）
+</code></pre>
+<p>打分把“该不该答”与“排第几”分开：判空门槛主要看压缩证据（<code>aiw</code>、<code>title</code>、合法 <code>hints</code>）的 bigram 余弦、实体与单字命中，原文 <code>body</code> 太长，放入门槛会抬高拒答题的误召；排序则可利用原文、实体与线索。预算不足时按 <code>full → title → pointer</code> 降级；<code>allocate()</code> 默认单次召回预算 400 token（插件默认 300，可配），目录预算 120 token，最低分 0.05，相对门槛取第一名得分的 0.55，最多 8 条候选。完整 AI文 用于证据正文，短标题用于目录与低预算降级，指针不占 token、供后续取回。</p>
+<h3 id="s5-4">5.4 热注入、生命周期与验证</h3>
+<p>热记忆每轮进入上下文，预算有硬上限。主列表默认 2048 字节，规则、偏好、事实、共同经历共用；核心记忆独立 600 字节预算；规则最多 20 条、偏好 10 条、事实及其他 8 条、共同经历 2 条、环境压成一行标题（最多 12 条）、状态单独 1 行。所有注入行只读 <code>c.aiw</code>，不读 <code>body</code> 或尾部；限时条目追加“（最近，至 MM-DD）”可视标注。自动注入只收 <code>taint = none</code> 的可信记忆，外部导入或未验证内容保留可按需召回。</p>
+<p>固定预算之外还有两个按需块：<code>buildRelatedBlock()</code> 用本轮用户问题重排已有断言，最多 3 条、600 字节，无命中返回空串以保护前缀缓存；<code>buildAgedBlock()</code> 对 <code>open</code> / <code>decision</code> / <code>proc</code> 按 AI文 中带标记的日期与年龄提醒，最多 2 条、240 字节，避免把日志日期误当截止日。</p>
+<p>每条记忆由 <code>valid_from</code> / <code>valid_to</code> 管理有效期；<code>supersede</code> 让旧断言失效并保留替代日志；<code>decay.js</code> 对会过时的事件类记忆计算衰减，规则、偏好、故事与环境不衰减，低使用条目标记 <code>cold</code> 而不删除正文。导出只包含固定字段，不包含 L0 原文、工具输出或令牌，迁移后可按当前词表重新编码。</p>
+<p>仓库 README 记录的测试基线为 453 个单元测试，覆盖 <code>aiw</code> 校验、四道闸门、<code>constrain</code> 生成约束、<code>recall</code> / <code>allocate</code> 预算、热注入、哈希链、迁移与发布冒烟。围绕 AI文 构建的系统闭环可以压成一张表：</p>
+<table>
+<thead>
+<tr>
+<th>规范或评测结论</th>
+<th>LOOM 实现</th>
+<th>产物</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>九条规则、四类校验</td>
+<td><code>aiw.js</code> / <code>gate.js</code> / <code>ingest.js</code></td>
+<td><code>claim.aiw</code>；<code>REJECT</code> / <code>REVISE</code> / <code>ACCEPT</code></td>
+</tr>
+<tr>
+<td>保真不删清单、采集事实</td>
+<td><code>ruleTerms</code> + <code>factPresent</code> + <code>ALIASES</code> + <code>constrain.js</code></td>
+<td><code>mustKeep</code> / <code>recall</code> / <code>missing</code>；生成前约束</td>
+</tr>
+<tr>
+<td>三档尺寸、元数据外置、双表示</td>
+<td><code>MAX</code> + <code>makeTitle</code> + <code>ingest.js</code></td>
+<td><code>full</code> / <code>title</code> / <code>pointer</code>；<code>aiw</code> / <code>body</code> / <code>title</code> / 有效窗</td>
+</tr>
+<tr>
+<td>索引与证据分层</td>
+<td><code>claim_fts</code> + <code>router.scoreClaim</code> + <code>recall.js</code> + <code>allocate.js</code></td>
+<td>FTS5、判空门槛、预算分配</td>
+</tr>
+<tr>
+<td>有界注入与缓存友好</td>
+<td><code>hot.buildHotMemory</code> / <code>buildRelatedBlock</code> / <code>buildAgedBlock</code></td>
+<td>每轮热记忆与按需块</td>
+</tr>
+<tr>
+<td>原文可回源与生命周期</td>
+<td><code>chronicle.js</code> 哈希链 + <code>supersede</code> / <code>decay</code> / <code>transfer</code></td>
+<td>L0 正本、失效日志、冷标记、导出</td>
+</tr>
+</tbody>
+</table>
+<p>口径说明：原论文按 12 / 45 / 90 汉字描述题 / 轻 / 全三档；LOOM 当前 <code>aiw.js</code> 的 <code>MAX</code> 使用字符与汉字双上限——<code>title</code> 为 24 字符 / 12 汉字，<code>lite</code> 与 <code>full</code> 为 90 字符 / 45 汉字；<code>allocate()</code> 实际使用的降级级次为 <code>full → title → pointer</code>。工程集成以仓库常量为准，评测数字按其当时口径理解。</p>
+<h2 id="s6">6. 与市面上的 Agent、记忆系统对比</h2>
+<p>对比依据为各项目公开文档与仓库（截至 2026 年 12 月），比较维度是<strong>记忆表示、注入方式与主要保障</strong>。Mem0、Zep 等有各自的数据集与部署栈，AI文 的实验包含 10 个真实对话窗口（24,376 字符、50 题）的横向实测与原论文 30 条构造记忆、200 题的分层消融，两组数字不可直接相减，因此这里比较机制与定位，不做统一基准的分数排名。</p>
+<table>
+<thead>
+<tr>
+<th>方案</th>
+<th>记忆主形态</th>
+<th>压缩与注入</th>
+<th>主要保障 / 生命周期</th>
+<th>与 AI文 / LOOM 的关系</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Claude Code / Anthropic memory tool</strong></td>
+<td>指令与自动笔记文件（<code>CLAUDE.md</code>、<code>auto memory</code>、memory tool 目录）；长会话用结构化摘要压缩</td>
+<td>context editing 清除过期工具结果；会话满时 <code>/compact</code> 摘要；记忆文件从磁盘重新加载</td>
+<td>人可读可改，项目规则与指令可版本化；摘要保留任务连续性</td>
+<td>适合承载项目规则与长期笔记；AI文 可作为其中专注保真证据的紧凑文件格式</td>
+</tr>
+<tr>
+<td><strong>Letta</strong></td>
+<td>可编辑 memory blocks、Markdown 记忆仓库（MemFS）、持久化消息与归档记忆</td>
+<td><code>system/</code> 文件每轮进系统提示，其余文件按需读取；compaction；Dreaming 后台复盘更新记忆</td>
+<td>原始消息保留可检索，Agent 可编辑自身记忆；Git 版本化</td>
+<td>文件/块是存储与治理层；AI文 可作为块内高密度、可校验的断言载荷</td>
+</tr>
+<tr>
+<td><strong>Mem0</strong></td>
+<td>LLM 抽取的短记忆条目，ADD-only 累积</td>
+<td>单次抽取；实体链接；语义＋BM25＋实体多路检索；时间推理</td>
+<td>叠加保留历史，不做覆盖；时间感知召回</td>
+<td>面向大规模个性化记忆与召回；AI文 可作为抽取条目的保真书写规范</td>
+</tr>
+<tr>
+<td><strong>LangMem</strong></td>
+<td>语义 / 情景 / 程序性记忆；profile 或 collection</td>
+<td>memory manager 抽取、更新、合并；长上下文可用摘要；向量/元数据检索</td>
+<td>类型化记忆、schema 约束、命名空间；情景摘要可复用经验</td>
+<td>提供构建工具与类型体系；AI文 适合作为情景记忆与断言集合中的压缩证据层</td>
+</tr>
+<tr>
+<td><strong>Zep / Graphiti</strong></td>
+<td>时序上下文图：实体、带有效期的事实关系、episodes 原始来源</td>
+<td>语义、关键词与图遍历混合检索；增量更新；不依赖 LLM 摘要做主检索</td>
+<td>事实有效期、旧事实失效不删除、派生事实可追溯至 episode</td>
+<td>擅长关系、时间与来源；AI文 可作为 episode 内或事实旁的可信证据文本</td>
+</tr>
+<tr>
+<td><strong>LOOM（AI文）</strong></td>
+<td>L0 原文归档 + L1 <code>claim.aiw</code> / <code>body</code> / <code>title</code></td>
+<td>四道闸门 + 生成前约束；FTS5 bigram + 打分；<code>full → title → pointer</code> 预算降级；分段热注入</td>
+<td>保真清单、别名/单位归一、内容指纹去重、哈希链、有效窗、<code>supersede</code>、<code>cold</code> 衰减、<code>taint</code>；453 个单元测试</td>
+<td>以 AI文 为证据格式的本地优先记忆插件：可单独使用，也可作为文件、结构化抽取或图谱系统中的压缩证据层</td>
+</tr>
+</tbody>
+</table>
+<p>横向比较可以看到各自的重心与互补关系：</p>
+<ul>
+<li><strong>文件式记忆</strong>（Claude Code、Anthropic memory tool、Letta）强在可读、可编辑、可控与版本管理，适合承载规则、项目知识与长期笔记；AI文 可以为其中需要严格保真的条目提供机器可校验的书写与校验规范。</li>
+<li><strong>抽取式记忆</strong>（Mem0、LangMem）强在多用户、跨会话的个性化召回与记忆合并；AI文 补的是抽取过程中的保真约束：先给不能丢的事实清单，再逐条校验否定、数量、条件与标识符。</li>
+<li><strong>时序图谱</strong>（Zep / Graphiti）强在实体关系、事实有效期与来源追踪；AI文 保留一句完整因果与约束，可作为图中的 episode 证据、实体摘要旁的原始表达，或图谱下游注入模型的压缩正文。</li>
+<li><strong>LOOM</strong> 的差异在于把“保真证据”作为第一等公民：原文层可验证、压缩层可闸门校验、检索与注入按档位计费、每轮注入有字节上限。它面向本地单用户与可审计场景，定位为一个围绕 AI文 构建的完整参考实现，而非通用企业级多租户平台。</li>
+</ul>
+<h2 id="s7">7. 结语</h2>
+<p>Agent 记忆的现状已经不存在“单一摘要包打天下”：文件、结构化抽取、时序图谱与摘要压缩在不同层面各司其职。它们共同留下的空缺是：当一条记忆要作为<strong>证据</strong>进入上下文时，如何用更少的 token 保住原因、条件、数量与约束，并让这一压缩结果可检查、可回源、可按预算分配。</p>
+<p>AI文 给出的答案由三层组成：以九条规则与四道闸门把保真写成可执行约束；以题 / 轻 / 全三档与元数据分离把成本变成逐条可决策的预算；以 LOOM 的 L0 原文、L1 断言、检索预算与热注入把单条编码接入完整记忆生命周期。在 10 个真实对话窗口的横向实测中，经规则迭代选出的“中文＋关系符号、保留原文英文标识符”版本以原文 37.3% 的 token（4,646）答对 41/50，与原文答对题数持平；现代摘要用 21.0% 的 token 只答对 26/50，极简文言用 54.4% 的 token 答对 38/50。纯中文断言在几乎相同 token 下只答对 33/50，混合英文/缩写只省 1.7% token 且没有更高正确率，规则选择因此有了可比的实测依据。原论文构造语料的受控消融则验证了题 / 轻 / 全档位与尾部外置：判别题从碎片摘要 0% 提升到全档 87%，剥离尾部后以 665 token 保住 89%，并在多模型、两套分词器、公开语料与长文本上保持方向一致。</p>
+<p>这套方法的意义不局限于一个插件：任何需要把“当时为什么这样决定”带入下一轮上下文的 Agent，都可以把 AI文 作为文件笔记、结构化事实或图谱之间的关系型证据载荷；用统一约束替代自由摘要，让记忆的保真与 token 预算第一次可以同时被设计和验证。</p>
+<h2 id="s8">8. 资料与实现</h2>
+<ul>
+<li><strong>实验与论文</strong>：《AI文：以保真度为约束的记忆压缩编码》，含 30 条构造记忆、93 个事实、200 道题的完整评测、多模型复现与数据表；其档位与尾部设计在正文第 4 节作为受控消融引用。</li>
+<li><strong>真实对话横向实测与规则迭代</strong>：2026-12-20，同模型 <code>DeepSeek-V4.1-Flash-1214</code>，取 2026-10-26 原始会话中 10 个真实用户—助手对话窗口（24,376 字符、50 道事实题），比较现代摘要、极简文言与三种 AI文规则（纯中文断言 / 中文＋关系符号 / 中文＋符号＋英文缩写）；真实 API token、逐窗口答题、语义复核与规则输出随项目保留。</li>
+<li><strong>工程实现</strong>：LOOM 仓库 <code>packages/loom-core/src/</code>、<code>packages/loom-dsh/</code>、<code>docs/AIW.md</code>、<code>docs/ARCHITECTURE.md</code>、<code>eval/SPEC.md</code>。</li>
+<li><strong>市场公开资料</strong>：</li>
+<li><a href="https://www.anthropic.com/news/context-management">Managing context on the Claude Developer Platform</a></li>
+<li><a href="https://code.claude.com/docs/en/context-window">Claude Code: Explore the context window</a>、<a href="https://code.claude.com/docs/en/memory">How Claude remembers your project</a></li>
+<li><a href="https://docs.letta.com/agent-sdk/memory">Letta Docs: Memory</a>、<a href="https://docs.letta.com/v1-sdk/concepts/stateful-agents">Introduction to Stateful Agents</a></li>
+<li><a href="https://langchain-ai.github.io/langmem/concepts/conceptual_guide/">LangMem: Long-term Memory in LLM Applications</a>、<a href="https://langchain-ai.github.io/langmem/guides/summarization/">How to Manage Long Context with Summarization</a></li>
+<li><a href="https://github.com/mem0ai/mem0">Mem0 Repository</a></li>
+<li><a href="https://github.com/getzep/graphiti">Graphiti Repository</a></li>
+</ul><div class="end-links"><a href="https://github.com/LiShaozheli/loom/blob/master/docs/AIW-TECH.md" rel="noopener" target="_blank">GitHub 全文 ↗</a><a href="https://juejin.cn/post/7721175831317659699" rel="noopener" target="_blank">掘金阅读 ↗</a><a href="https://github.com/LiShaozheli/loom" rel="noopener" target="_blank">LOOM 仓库 ↗</a><a href="https://lishaozheli.github.io/portfolio/" rel="noopener" target="_blank">作品集 ↗</a><a href="index.html">← 回作品集</a></div><div class="foot">
+<span>© 2026 李绍哲 · <a href="index.html">作品集</a></span>
+<span><a href="assets/resume.pdf" rel="noopener" target="_blank">下载简历 PDF ↗</a> · <a href="mailto:1154736596@qq.com">1154736596@qq.com</a></span>
+</div></article>
+</body>
+</html>
