@@ -512,7 +512,7 @@ if (result.verdict === 'REJECT') return { ok: false, gate: result, stripped: aiw
 <p>热记忆每轮进入上下文，预算有硬上限。主列表默认 2048 字节，规则、偏好、事实、共同经历共用；核心记忆独立 600 字节预算；规则最多 20 条、偏好 10 条、事实及其他 8 条、共同经历 2 条、环境压成一行标题（最多 12 条）、状态单独 1 行。所有注入行只读 <code>c.aiw</code>，不读 <code>body</code> 或尾部；限时条目追加“（最近，至 MM-DD）”可视标注。自动注入只收 <code>taint = none</code> 的可信记忆，外部导入或未验证内容保留可按需召回。</p>
 <p>固定预算之外还有两个按需块：<code>buildRelatedBlock()</code> 用本轮用户问题重排已有断言，最多 3 条、600 字节，无命中返回空串以保护前缀缓存；<code>buildAgedBlock()</code> 对 <code>open</code> / <code>decision</code> / <code>proc</code> 按 AI文 中带标记的日期与年龄提醒，最多 2 条、240 字节，避免把日志日期误当截止日。</p>
 <p>每条记忆由 <code>valid_from</code> / <code>valid_to</code> 管理有效期；<code>supersede</code> 让旧断言失效并保留替代日志；<code>decay.js</code> 对会过时的事件类记忆计算衰减，规则、偏好、故事与环境不衰减，低使用条目标记 <code>cold</code> 而不删除正文。导出只包含固定字段，不包含 L0 原文、工具输出或令牌，迁移后可按当前词表重新编码。</p>
-<p>仓库 README 记录的测试基线为 453 个单元测试，覆盖 <code>aiw</code> 校验、四道闸门、<code>constrain</code> 生成约束、<code>recall</code> / <code>allocate</code> 预算、热注入、哈希链、迁移与发布冒烟。围绕 AI文 构建的系统闭环可以压成一张表：</p>
+<p>仓库 README 记录的测试基线为 453 个单元测试，覆盖 <code>aiw</code> 校验、四道闸门、<code>constrain</code> 生成约束、<code>recall</code> / <code>allocate</code> 预算、热注入、哈希链、迁移与发布冒烟。围绕 AI文 构建的系统流程可以压成一张表：</p>
 <table>
 <thead>
 <tr>
